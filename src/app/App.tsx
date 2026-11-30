@@ -76,7 +76,7 @@ export function App() {
   const { reports: painReports, report } = usePainReports()
   const { settings, change, overrides, override } = useSettings()
   const { point: startingPoint, answered, save: saveStartingPoint } = useStartingPoint()
-  const { equipment } = settings
+  const { equipment, thresholdFaster } = settings
   const day = useMemo(
     () =>
       coach({
@@ -88,8 +88,9 @@ export function App() {
         equipment,
         painReports,
         startingPoint,
+        thresholdFaster,
       }),
-    [today, logs, picked, decisions, equipment, painReports, startingPoint],
+    [today, logs, picked, decisions, equipment, painReports, startingPoint, thresholdFaster],
   )
   /** The race's log and finish time, which Today leads with after Race day. */
   const race = useMemo(() => raceResult(program, logs, today), [logs, today])
@@ -157,6 +158,7 @@ export function App() {
       equipment,
       painReports: [...painReports, given],
       startingPoint,
+      thresholdFaster,
     })
     // Early or late, the Session isn't in the Bucket: its own Week, with the same pain rules.
     // Before the Program the Bucket is Week 1 without them, so it goes the same way.

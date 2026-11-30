@@ -26,6 +26,12 @@ describe('settings', () => {
     expect(custom.environmentByMonth.slice(0, 3)).toEqual(['outdoor', 'indoor', 'indoor'])
   })
 
+  it('keep a Threshold adjustment, and drop one that is out of range', () => {
+    expect(DEFAULT_SETTINGS.thresholdFaster).toBe(0)
+    expect(parseSettings({ thresholdFaster: -10 }).thresholdFaster).toBe(-10)
+    expect(parseSettings({ thresholdFaster: 90 }).thresholdFaster).toBe(0)
+  })
+
   it('default to the athlete’s gym: floor space, no calf machines', () => {
     expect(DEFAULT_SETTINGS.equipment).toEqual(['floor-space'])
     expect(parseSettings({ equipment: ['seated-calf-machine', 'rower'] }).equipment).toEqual(['seated-calf-machine'])

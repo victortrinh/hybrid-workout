@@ -13,6 +13,7 @@ import {
   latestRunTest,
   paceFor,
   parseClock,
+  parseThresholdFaster,
   runTarget,
   runTestResult,
   speedFor,
@@ -63,6 +64,36 @@ describe('Training paces', () => {
     expect(paces.easy.map(clock)).toEqual(['6:07', '6:37'])
     expect(speedFor(paces.threshold, 'kmh')).toBe(12.3)
     expect(paces.estimate).toBe(false)
+  })
+})
+
+describe('the Threshold adjustment', () => {
+  it('moves Threshold pace only, faster or slower', () => {
+    const faster = trainingPaces(307, { thresholdFaster: 10 })
+    expect(clock(faster.threshold)).toBe('4:42')
+    expect(faster).toMatchObject({ raceRun: 307, easy: trainingPaces(307).easy, thresholdFaster: 10 })
+    expect(clock(trainingPaces(307, { thresholdFaster: -15 }).threshold)).toBe('5:07')
+  })
+
+  it('applies to paces from a test and from an estimate alike', () => {
+    const logs = [testLog(2, '2026-11-18', [290, 300, 305, 313])]
+    expect(currentPaces(logs, 330, localDate('2026-11-18'), 10)?.threshold).toBe(302 - 15 - 10)
+    expect(currentPaces([], 330, localDate('2026-11-10'), -5)).toMatchObject({ threshold: 320, estimate: true })
+  })
+
+  it('reaches the Coach’s paces and the Run’s target', () => {
+    const startingPoint = { splitSeconds: 307, weights: {}, updatedAt: '2026-11-05T12:00:00.000Z' }
+    const day = coach({ program, today: localDate('2026-11-10'), startingPoint, thresholdFaster: 10 })
+    expect(day.paces?.threshold).toBe(282)
+    const context: RunContext = { paces: day.paces, environment: 'indoor', unit: 'kmh' }
+    expect(describeSession(findWeek(program, 3)!.sessions.find((s) => s.id === 'run')!, context).target).toBe(
+      '12.8 km/h · 4:42/km · 1% incline · RPE 6–7 · 90″ jog',
+    )
+  })
+
+  it('is a whole number of 5 s steps within 30 s/km, or nothing', () => {
+    expect([10, -30, 30, 0].map(parseThresholdFaster)).toEqual([10, -30, 30, 0])
+    expect([35, -45, 7, 2.5, '10', null, Number.NaN].map(parseThresholdFaster)).toEqual([0, 0, 0, 0, 0, 0, 0])
   })
 })
 

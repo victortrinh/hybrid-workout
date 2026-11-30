@@ -44,6 +44,8 @@ export interface CoachInput {
   painReports?: PainReport[]
   /** The estimates given at first launch, if any. */
   startingPoint?: StartingPoint | null
+  /** The Threshold adjustment from Settings: s/km faster than the Program's Threshold, negative for slower. */
+  thresholdFaster?: number
 }
 
 export interface PickedSession {
@@ -198,6 +200,7 @@ export function coach({
   equipment = DEFAULT_EQUIPMENT,
   painReports = [],
   startingPoint = null,
+  thresholdFaster = 0,
 }: CoachInput): CoachDay {
   const position = positionOf(program, today)
   const shownWeek =
@@ -205,7 +208,7 @@ export function coach({
   const listed = shownWeek === null ? null : findWeek(program, shownWeek)
   const planned = listed && offeredSessions(program, listed, logs)
   const readiness: ReadinessInput = { reports: painReports, today }
-  const paces = currentPaces(logs, startingPoint?.splitSeconds ?? null, today)
+  const paces = currentPaces(logs, startingPoint?.splitSeconds ?? null, today, thresholdFaster)
   const strength = strengthState(program, logs, decisions, today, lighterSpans(program, logs, decisions, today, readiness))
   const suggestions = [
     ...(position.kind === 'in-week' && planned

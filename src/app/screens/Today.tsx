@@ -267,7 +267,7 @@ function FieldBand({
       <div className="flex items-center justify-between gap-3 desktop:col-span-full desktop:justify-end">
         <span className="text-brand uppercase font-stretch-125% desktop:hidden">Compromised</span>
         {/* The athlete's initial opens Settings. */}
-        <SettingsPopover settings={settings} onChange={onSettings} startingPoint={startingPoint} />
+        <SettingsPopover settings={settings} onChange={onSettings} startingPoint={startingPoint} paces={day.paces} />
       </div>
 
       {finish !== null ? (

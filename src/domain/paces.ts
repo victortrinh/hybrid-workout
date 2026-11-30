@@ -4,7 +4,9 @@
  * Race run pace is the base: the mean of the four 1 km splits of the latest
  * Done Compromised run test, from the test's day on. Threshold pace is Race
  * run pace less 15 s/km and Easy pace Race run pace plus 60 to 90 s/km, the
- * Program's fixed offsets (training-plan.md, "Paces and treadmill"). Before
+ * Program's fixed offsets (training-plan.md, "Paces and treadmill"). The
+ * athlete may move Threshold pace a few s/km either way in Settings (the
+ * Threshold adjustment); Race run and Easy pace stay as the test set them. Before
  * the first test, the Starting point's estimated 1 km split stands in for
  * the test, and the paces are marked as estimates. With neither, run
  * Prescriptions stay RPE only.
@@ -31,6 +33,8 @@ export interface TrainingPaces {
   /** Seconds per km: the pace held between Stations, and the base of the others. */
   raceRun: number
   threshold: number
+  /** The Threshold adjustment already in `threshold`: s/km faster than the Program's offset gives, negative for slower. */
+  thresholdFaster: number
   /** Easy is a range: the faster end first. */
   easy: Range
   /** From the Starting point's estimated split, not a test. */
@@ -59,11 +63,27 @@ export const THRESHOLD_OFFSET = 15
 /** Easy pace is Race run pace plus this range, in seconds per km. */
 export const EASY_OFFSET: Range = [60, 90]
 
-/** The Training paces a Race run pace gives, in seconds per km. */
-export function trainingPaces(raceRun: number, { estimate = false } = {}): TrainingPaces {
+/** The Threshold adjustment moves Threshold pace by up to this, in seconds per km, either way. */
+export const THRESHOLD_ADJUSTMENT_LIMIT = 30
+
+/** One press of Faster or Slower, in seconds per km. */
+export const THRESHOLD_ADJUSTMENT_STEP = 5
+
+/** A stored Threshold adjustment, checked: a whole number of steps within the limit, or none. */
+export function parseThresholdFaster(value: unknown): number {
+  const ok =
+    typeof value === 'number' &&
+    Number.isInteger(value / THRESHOLD_ADJUSTMENT_STEP) &&
+    Math.abs(value) <= THRESHOLD_ADJUSTMENT_LIMIT
+  return ok ? value : 0
+}
+
+/** The Training paces a Race run pace gives, in seconds per km, Threshold moved by the athlete's adjustment. */
+export function trainingPaces(raceRun: number, { estimate = false, thresholdFaster = 0 } = {}): TrainingPaces {
   return {
     raceRun,
-    threshold: raceRun - THRESHOLD_OFFSET,
+    threshold: raceRun - THRESHOLD_OFFSET - thresholdFaster,
+    thresholdFaster,
     easy: [raceRun + EASY_OFFSET[0], raceRun + EASY_OFFSET[1]],
     estimate,
   }
@@ -134,12 +154,17 @@ export function latestRunTest(logs: SessionLog[], today: LocalDate): RunTestResu
 /**
  * The Training paces today: from the latest Done Compromised run test, from
  * its day on; before the first, estimated from the Starting point's split;
- * or none.
+ * or none. Either way Threshold carries the athlete's adjustment.
  */
-export function currentPaces(logs: SessionLog[], estimatedSplit: number | null, today: LocalDate): TrainingPaces | null {
+export function currentPaces(
+  logs: SessionLog[],
+  estimatedSplit: number | null,
+  today: LocalDate,
+  thresholdFaster = 0,
+): TrainingPaces | null {
   const test = latestRunTest(logs, today)
-  if (test) return trainingPaces(test.raceRun)
-  return estimatedSplit === null ? null : trainingPaces(estimatedSplit, { estimate: true })
+  if (test) return trainingPaces(test.raceRun, { thresholdFaster })
+  return estimatedSplit === null ? null : trainingPaces(estimatedSplit, { estimate: true, thresholdFaster })
 }
 
 /** An effort with no pace to hold, whatever the Training paces: "Hard, by feel". Controlled is Threshold. */
