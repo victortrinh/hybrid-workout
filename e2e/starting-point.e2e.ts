@@ -122,7 +122,7 @@ test('a real calibration replaces the lift estimate, which Settings then shows r
   await expect(settings.getByRole('textbox', { name: 'Romanian deadlift, lb' })).not.toHaveAttribute('readonly')
 })
 
-test('a Done Compromised run test replaces the estimated split from its day on, which Settings then shows read-only', async ({
+test('a Done Compromised run test replaces the estimated split from its day on; a split set after it stands until the next', async ({
   page,
 }) => {
   await serveHistory(page, [])
@@ -152,8 +152,37 @@ test('a Done Compromised run test replaces the estimated split from its day on, 
   await later.goto('/')
   await later.getByRole('button', { name: 'Settings' }).click()
   const settings = later.getByRole('dialog', { name: 'Settings' })
-  await expect(settings.getByRole('textbox', { name: '1 km split' })).toHaveCount(0)
-  const pace = settings.getByRole('textbox', { name: 'Race run pace, per km' })
-  await expect(pace).toHaveValue('5:07')
-  await expect(pace).toHaveAttribute('readonly')
+  // Settings shows the test's pace, and still takes a change.
+  const split = settings.getByRole('textbox', { name: '1 km split' })
+  await expect(split).toHaveValue('5:07')
+  await expect(split).not.toHaveAttribute('readonly')
+  await expect(settings.getByText('From your Compromised run test. Change it to set your own until the next test.')).toBeVisible()
+  await expectNoAxeViolations(later)
+
+  // Saved as it is, the test goes on standing.
+  await settings.getByRole('button', { name: 'Save estimates' }).click()
+  await expect(settings.getByRole('status')).toHaveText('Saved.')
+  await later.goto('/plan/week/3')
+  await expect(later.getByText('Paces from your Compromised run test: Race run pace 5:07/km')).toBeVisible()
+
+  // 4:55 typed over it: the paces are the athlete's estimate now.
+  await later.goto('/')
+  await later.getByRole('button', { name: 'Settings' }).click()
+  await split.fill('455')
+  await settings.getByRole('button', { name: 'Save estimates' }).click()
+  await expect(settings.getByRole('status')).toHaveText('Saved.')
+  await later.goto('/plan/week/3')
+  await expect(later.getByText('Estimated paces from your Starting point')).toBeVisible()
+  await later.goto('/progress')
+  await expect(later.getByRole('main').getByRole('row', { name: /^Race run/ })).toContainText('4:55')
+
+  // Emptied, the test's pace is back.
+  await later.goto('/')
+  await later.getByRole('button', { name: 'Settings' }).click()
+  await expect(split).toHaveValue('4:55')
+  await split.fill('')
+  await settings.getByRole('button', { name: 'Save estimates' }).click()
+  await expect(settings.getByRole('status')).toHaveText('Saved.')
+  await later.goto('/plan/week/3')
+  await expect(later.getByText('Paces from your Compromised run test: Race run pace 5:07/km')).toBeVisible()
 })

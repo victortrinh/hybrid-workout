@@ -73,7 +73,7 @@ export function Progress({ program, day, logs, unit }: ProgressProps) {
           <CompletionPanel program={program} day={day} completion={data.completion} />
           <BestsPanel bests={data.bests} />
           <RaceRunPanel program={program} tests={data.raceRun} firstTestWeek={firstTest?.number ?? null} nextTestWeek={nextTest?.number ?? null} />
-          <PacesPanel paces={day.paces} unit={unit} firstTestWeek={firstTest?.number ?? null} />
+          <PacesPanel paces={day.paces} unit={unit} firstTestWeek={(data.raceRun.length > 0 ? nextTest : firstTest)?.number ?? null} />
           <LoadPanel program={program} load={data.load} />
           <WeightsPanel program={program} changes={day.workingWeightChanges} />
           <StationsPanel times={stations} />
@@ -619,7 +619,7 @@ function PacesPanel({
   unit: SpeedUnit
   firstTestWeek: number | null
 }) {
-  const test = firstTestWeek ? `The Week ${firstTestWeek} Compromised run test` : 'The first Compromised run test'
+  const test = firstTestWeek ? `The Week ${firstTestWeek} Compromised run test` : 'The next Compromised run test'
   if (!paces) {
     return (
       <Panel title="Training paces" sub="Runs go by RPE until there are Training paces." span={4}>

@@ -142,11 +142,11 @@ A setting that moves Threshold pace up to 30 s/km faster or slower than the Prog
 _Avoid_: override, custom pace
 
 **Starting point**:
-The estimates the athlete gives once, at first launch: an estimated 1 km split between Stations and estimated Working weights for the main lifts, each optional. Editable in Settings until a real result replaces each; a real result always wins.
+The estimates the athlete gives once, at first launch: an estimated 1 km split between Stations and estimated Working weights for the main lifts, each optional. A lift's estimate is editable in Settings until its real Working weight replaces it. The split stays editable: a Compromised run test replaces it, and a split set after that test stands in its turn, as Estimated Training paces, until the next test.
 _Avoid_: onboarding, baseline (the baseline is the first Compromised run test)
 
 **Estimated Training paces**:
-Training paces from the Starting point's estimated 1 km split, worked out as for a Compromised run test of that pace and shown as estimates until the first test replaces them.
+Training paces from the Starting point's estimated 1 km split, worked out as for a Compromised run test of that pace and shown as estimates until the next test replaces them.
 
 **Environment**:
 Whether a run happens Indoors on a treadmill or Outdoors; Indoor Prescriptions are expressed as speed and incline.
