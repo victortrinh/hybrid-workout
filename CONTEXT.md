@@ -137,6 +137,10 @@ _Avoid_: 5K pace, goal pace
 **Training paces**:
 Race run pace and the Threshold and Easy paces derived from it, or, before the first Compromised run test, Estimated Training paces.
 
+**Threshold adjustment**:
+A setting that moves Threshold pace up to 30 s/km faster or slower than the Program's offset from Race run pace gives, in 5 s/km steps. Kept on the device; Race run pace and Easy pace are untouched, and a new Compromised run test still moves the base under it.
+_Avoid_: override, custom pace
+
 **Starting point**:
 The estimates the athlete gives once, at first launch: an estimated 1 km split between Stations and estimated Working weights for the main lifts, each optional. Editable in Settings until a real result replaces each; a real result always wins.
 _Avoid_: onboarding, baseline (the baseline is the first Compromised run test)

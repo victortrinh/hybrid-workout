@@ -1,6 +1,14 @@
 import { Button, Checkbox, CheckboxGroup, DialogTrigger, Label, Link, Popover, Text } from 'react-aria-components'
 import { EQUIPMENT, EQUIPMENT_LABEL, type Equipment } from '../../domain/equipment'
-import { UNIT_LABEL, type SpeedUnit } from '../../domain/paces'
+import {
+  clock,
+  speedFor,
+  THRESHOLD_ADJUSTMENT_LIMIT,
+  THRESHOLD_ADJUSTMENT_STEP,
+  UNIT_LABEL,
+  type SpeedUnit,
+  type TrainingPaces,
+} from '../../domain/paces'
 import { MONTHS, type Settings, type Theme } from '../../domain/settings'
 import { useCuesSetting, type CuesStatus } from '../useLockScreenCues'
 import type { StartingPoint } from '../../domain/startingPoint'
@@ -29,23 +37,29 @@ const UNIT_OPTIONS = (['kmh', 'mph'] as const).map((value) => ({ value, label: U
 const toggleClass =
   'grid min-h-11 cursor-pointer place-items-center rounded-sm text-[15px] font-bold shadow-[inset_0_0_0_2px_var(--edge)] data-focus-visible:outline-3 data-focus-visible:outline-offset-2 data-focus-visible:outline-link data-selected:bg-ink data-selected:text-paper data-selected:shadow-none'
 
+/** A step button: the toggle's edge, greyed at the limit. */
+const stepClass = `${toggleClass} data-disabled:cursor-default data-disabled:text-muted data-disabled:shadow-[inset_0_0_0_2px_var(--rule)]`
+
 const linkClass =
   'inline-flex min-h-11 items-center text-[15px] font-bold text-link underline decoration-2 underline-offset-4 hover:decoration-[3px] data-focus-visible:outline-3 data-focus-visible:outline-offset-2 data-focus-visible:outline-link'
 
 /**
  * Settings, from the athlete's initial on the field band: theme, treadmill
  * units, which months run on the treadmill, the Equipment profile, the
- * Starting point's estimates, lock-screen cues and the data export. Every
- * change applies at once, the estimates on Save.
+ * Threshold adjustment, the Starting point's estimates, lock-screen cues and
+ * the data export. Every change applies at once, the estimates on Save.
  */
 export function SettingsPopover({
   settings,
   onChange,
   startingPoint,
+  paces,
 }: {
   settings: Settings
   onChange: (patch: Partial<Settings>) => void
   startingPoint: StartingPointEdit
+  /** Today's Training paces, the Threshold adjustment already in them; null while runs go by RPE. */
+  paces: TrainingPaces | null
 }) {
   const indoorMonths = MONTHS.filter((_, i) => settings.environmentByMonth[i] === 'indoor')
 
@@ -115,6 +129,12 @@ export function SettingsPopover({
               for the jumps.
             </Text>
           </CheckboxGroup>
+          <ThresholdAdjustment
+            paces={paces}
+            unit={settings.unit}
+            faster={settings.thresholdFaster}
+            onChange={(thresholdFaster) => onChange({ thresholdFaster })}
+          />
           <div className="grid gap-1 border-t border-rule pt-3">
             <span className="text-[18px] font-bold">Starting point</span>
             <Text className="text-[12px] text-muted">
@@ -145,6 +165,73 @@ export function SettingsPopover({
         </div>
       </Popover>
     </DialogTrigger>
+  )
+}
+
+/** How far Threshold pace stands from the Program's: "10 s/km faster than the Program sets (4:52/km)". */
+export function adjustmentWords(paces: TrainingPaces): string {
+  const { thresholdFaster: faster } = paces
+  if (faster === 0) return 'As the Program sets it: Race run pace less 15 s/km.'
+  const programs = clock(paces.threshold + faster)
+  return `${Math.abs(faster)} s/km ${faster > 0 ? 'faster' : 'slower'} than the Program sets (${programs}/km).`
+}
+
+/**
+ * The Threshold adjustment: Threshold pace moved 5 s/km at a press, up to
+ * 30 s/km either way, for when the Program's offset from Race run pace sits
+ * wrong. Every Threshold run follows at once; the next Compromised run test
+ * still moves the base under it.
+ */
+function ThresholdAdjustment({
+  paces,
+  unit,
+  faster,
+  onChange,
+}: {
+  paces: TrainingPaces | null
+  unit: SpeedUnit
+  faster: number
+  onChange: (faster: number) => void
+}) {
+  const step = (by: number) => onChange(faster + by)
+  return (
+    <div role="group" aria-labelledby="threshold-adjustment" className="grid gap-2 border-t border-rule pt-3">
+      <span id="threshold-adjustment" className="text-[18px] font-bold">
+        Threshold pace
+      </span>
+      {paces ? (
+        <>
+          <p aria-live="polite" className="text-[15px] font-bold">
+            {`${clock(paces.threshold)}/km · ${speedFor(paces.threshold, unit).toFixed(1)} ${UNIT_LABEL[unit]}`}
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              onPress={() => step(-THRESHOLD_ADJUSTMENT_STEP)}
+              isDisabled={faster <= -THRESHOLD_ADJUSTMENT_LIMIT}
+              aria-label={`Threshold pace ${THRESHOLD_ADJUSTMENT_STEP} seconds per km slower`}
+              className={stepClass}
+            >
+              Slower
+            </Button>
+            <Button
+              onPress={() => step(THRESHOLD_ADJUSTMENT_STEP)}
+              isDisabled={faster >= THRESHOLD_ADJUSTMENT_LIMIT}
+              aria-label={`Threshold pace ${THRESHOLD_ADJUSTMENT_STEP} seconds per km faster`}
+              className={stepClass}
+            >
+              Faster
+            </Button>
+          </div>
+          <Text aria-live="polite" className="text-[12px] text-muted">
+            {adjustmentWords(paces)} Race run and Easy pace stay as they are.
+          </Text>
+        </>
+      ) : (
+        <Text className="text-[12px] text-muted">
+          Runs go by RPE until there are Training paces. Then you can move Threshold pace here.
+        </Text>
+      )}
+    </div>
   )
 }
 

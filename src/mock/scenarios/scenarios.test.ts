@@ -119,7 +119,7 @@ describe('each scenario falls where its name says', () => {
     expect(d.position).toMatchObject({ kind: 'in-week', week: 2 })
     expect(d.state.sessionLogs.find((l) => l.sessionId === 'compromised-run-test')).toMatchObject({ week: 2, status: 'done' })
     // The test's four run splits set the paces from its day on, over the Starting point's estimate.
-    expect(d.paces).toEqual({ raceRun: 307, threshold: 292, easy: [367, 397], estimate: false })
+    expect(d.paces).toEqual({ raceRun: 307, threshold: 292, thresholdFaster: 0, easy: [367, 397], estimate: false })
     expect(parseSettings(d.scenario.device.settings).environmentByMonth[10]).toBe('indoor')
     expect(d.scenario.device.environment).toEqual({ '2/easy': 'outdoor' })
     expect(parseSettings(d.scenario.device.settings).unit).toBe('mph')

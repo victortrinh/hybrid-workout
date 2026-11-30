@@ -637,9 +637,15 @@ function PacesPanel({
     <Panel
       title="Training paces"
       sub={
-        paces.estimate
-          ? `Estimated from your Starting point. ${test} replaces them.`
-          : 'From your latest Compromised run test: the average of its four runs.'
+        `${
+          paces.estimate
+            ? `Estimated from your Starting point. ${test} replaces them.`
+            : 'From your latest Compromised run test: the average of its four runs.'
+        }${
+          paces.thresholdFaster === 0
+            ? ''
+            : ` Threshold moved ${Math.abs(paces.thresholdFaster)} s/km ${paces.thresholdFaster > 0 ? 'faster' : 'slower'} in Settings.`
+        }`
       }
       span={4}
     >

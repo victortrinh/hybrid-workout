@@ -1,11 +1,11 @@
 /**
  * The athlete's settings: treadmill units, where runs happen each month, the
- * Equipment profile and the theme. They live on the device; nothing in them
- * changes the Program, only how it's done.
+ * Equipment profile, the Threshold adjustment and the theme. They live on the
+ * device; nothing in them changes the Program, only how it's done.
  */
 import type { LocalDate } from './calendar'
 import { DEFAULT_EQUIPMENT, parseEquipment, type Equipment } from './equipment'
-import { ENVIRONMENTS, SPEED_UNITS, type Environment, type SpeedUnit } from './paces'
+import { ENVIRONMENTS, parseThresholdFaster, SPEED_UNITS, type Environment, type SpeedUnit } from './paces'
 
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
@@ -17,6 +17,8 @@ export interface Settings {
   environmentByMonth: Environment[]
   /** What the gym has; Substitutions stand in for the rest. */
   equipment: Equipment[]
+  /** The Threshold adjustment: s/km faster than the Program's Threshold pace, negative for slower. */
+  thresholdFaster: number
 }
 
 const indoor = 'indoor' as const
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: 'kmh',
   environmentByMonth: [indoor, indoor, indoor, outdoor, outdoor, outdoor, outdoor, outdoor, outdoor, outdoor, indoor, indoor],
   equipment: [...DEFAULT_EQUIPMENT],
+  thresholdFaster: 0,
 }
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
@@ -43,6 +46,7 @@ export function parseSettings(value: unknown): Settings {
       ENVIRONMENTS.includes(byMonth[i]) ? (byMonth[i] as Environment) : fallback,
     ),
     equipment: parseEquipment(v.equipment),
+    thresholdFaster: parseThresholdFaster(v.thresholdFaster),
   }
 }
 
