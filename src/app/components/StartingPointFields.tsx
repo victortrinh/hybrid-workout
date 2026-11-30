@@ -44,8 +44,9 @@ export function validatePounds(text: string): string | null {
 
 /**
  * The Starting point's fields, at first launch and in Settings: an estimated
- * 1 km split between Stations and estimated Working weights, each optional. A field a real result
- * has replaced shows that result, read-only.
+ * 1 km split between Stations and estimated Working weights, each optional. A lift a real result
+ * has replaced shows that result, read-only; the split shows its Compromised run test's pace and
+ * still takes a change, which stands until the next test.
  */
 export function StartingPointFields({
   fields,
@@ -62,7 +63,7 @@ export function StartingPointFields({
   /** Beside the save button: Skip at first launch. */
   children?: ReactNode
 }) {
-  const [time, setTime] = useState(fields.split.real || fields.split.value === null ? '' : clock(fields.split.value))
+  const [time, setTime] = useState(fields.split.value === null ? '' : clock(fields.split.value))
   const [pounds, setPounds] = useState<Record<EstimatedLift, string>>(
     () =>
       Object.fromEntries(
@@ -77,7 +78,6 @@ export function StartingPointFields({
   const label = compact ? 'block text-[15px] font-bold' : 'block text-[17px] font-bold'
   const heading = compact ? 'text-label text-muted' : 'text-title-sm'
   const hint = `${compact ? 'text-[12px]' : 'text-body-quiet'} text-muted`
-  const editable = !fields.split.real || ESTIMATED_LIFTS.some((l) => !fields.lifts[l].real)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -88,7 +88,9 @@ export function StartingPointFields({
       const text = pounds[lift].trim()
       if (!fields.lifts[lift].real && text !== '') weights[lift] = Number(text)
     }
-    onSave({ splitSeconds: fields.split.real ? null : parseClock(time), weights })
+    // The test's own pace, left as it is, is no estimate: the test goes on standing.
+    const split = parseClock(time)
+    onSave({ splitSeconds: fields.split.real && split === fields.split.value ? null : split, weights })
     setSaved(true)
   }
 
@@ -98,43 +100,35 @@ export function StartingPointFields({
         <h2 id={`${id}-split`} className={heading}>
           {fields.split.real ? 'Race run pace' : 'Estimated split between Stations'}
         </h2>
-        {fields.split.real ? (
-          <ReadOnly
-            label="Race run pace, per km"
-            value={clock(fields.split.value!)}
-            note="From your Compromised run test: it sets the Training paces now."
-            hint={hint}
-            labelClass={label}
-          />
-        ) : (
-          <TextField
-            value={time}
-            onChange={(text) => {
-              setTime(clockInput(text))
-              setSaved(false)
-            }}
-            validate={validateEstimatedSplit}
-            validationBehavior="aria"
-            inputMode="numeric"
-            className="grid gap-2"
-          >
-            {({ isInvalid }) => (
-              <>
-                <Label className={label}>1 km split</Label>
-                <Input placeholder="m:ss" autoComplete="off" className={`${inputClass} w-32`} />
-                {isInvalid ? (
-                  <FieldError className="text-body-quiet font-bold text-ink" />
-                ) : (
-                  <Text slot="description" className={hint}>
-                    {compact
-                      ? 'Estimated Training paces until your first Compromised run test.'
+        <TextField
+          value={time}
+          onChange={(text) => {
+            setTime(clockInput(text))
+            setSaved(false)
+          }}
+          validate={validateEstimatedSplit}
+          validationBehavior="aria"
+          inputMode="numeric"
+          className="grid gap-2"
+        >
+          {({ isInvalid }) => (
+            <>
+              <Label className={label}>1 km split</Label>
+              <Input placeholder="m:ss" autoComplete="off" className={`${inputClass} w-32`} />
+              {isInvalid ? (
+                <FieldError className="text-body-quiet font-bold text-ink" />
+              ) : (
+                <Text slot="description" className={hint}>
+                  {fields.split.real
+                    ? 'From your Compromised run test. Change it to set your own until the next test.'
+                    : compact
+                      ? 'Estimated Training paces until your next Compromised run test. Empty it to go by your last test, or by RPE.'
                       : 'Your best guess at a hard 1 km run between Stations. It sets estimated Training paces until the first Compromised run test replaces them. Leave it empty to run by RPE.'}
-                  </Text>
-                )}
-              </>
-            )}
-          </TextField>
-        )}
+                </Text>
+              )}
+            </>
+          )}
+        </TextField>
       </section>
 
       <section aria-labelledby={`${id}-weights`} className="grid gap-2">
@@ -181,19 +175,17 @@ export function StartingPointFields({
         </div>
       </section>
 
-      {editable && (
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button type="submit" className={`${primaryClass} ${compact ? 'min-h-11 text-[15px]' : 'flex-1 desktop:flex-none'}`}>
-            {saveLabel}
-          </Button>
-          {children}
-          {compact && saved && (
-            <span role="status" className="text-[12px] text-muted">
-              Saved.
-            </span>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button type="submit" className={`${primaryClass} ${compact ? 'min-h-11 text-[15px]' : 'flex-1 desktop:flex-none'}`}>
+          {saveLabel}
+        </Button>
+        {children}
+        {compact && saved && (
+          <span role="status" className="text-[12px] text-muted">
+            Saved.
+          </span>
+        )}
+      </div>
     </Form>
   )
 }

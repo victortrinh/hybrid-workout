@@ -122,7 +122,7 @@ Substitution for the wall balls when no ball is at hand: 20 air squats + 10 burp
 
 Warm-up 8 min easy + 2 strides → **4 × (1 km run at full effort → Station at Race load, half race volume)** in race order: SkiErg 500 m, sled push 25 m, row 500 m, wall balls 50 → 4 min cooldown. Replaces that Week's Run session. Indoor: treadmill at 1% incline. The average of the four run splits is the **Race run pace**; the first split is open running and the gap to the fourth is the Fade.
 
-**Training paces** from Race run pace: Threshold pace = Race run pace − 15 s/km; Easy pace = Race run pace + 60 to 90 s/km. These offsets are the coach's judgment, not a published model; review them after the Week 2 test. The athlete can move Threshold pace up to 30 s/km either way in Settings (the Threshold adjustment). Before the first test, the Starting point's estimated 1 km split stands in.
+**Training paces** from Race run pace: Threshold pace = Race run pace − 15 s/km; Easy pace = Race run pace + 60 to 90 s/km. These offsets are the coach's judgment, not a published model; review them after the Week 2 test. The athlete can move Threshold pace up to 30 s/km either way in Settings (the Threshold adjustment). Before the first test, the Starting point's estimated 1 km split stands in; a split the athlete sets in Settings after a test stands in the same way until the next test.
 
 ### Strength (~45 min)
 

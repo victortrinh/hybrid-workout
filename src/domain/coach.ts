@@ -208,7 +208,7 @@ export function coach({
   const listed = shownWeek === null ? null : findWeek(program, shownWeek)
   const planned = listed && offeredSessions(program, listed, logs)
   const readiness: ReadinessInput = { reports: painReports, today }
-  const paces = currentPaces(logs, startingPoint?.splitSeconds ?? null, today, thresholdFaster)
+  const paces = currentPaces(logs, startingPoint, today, thresholdFaster)
   const strength = strengthState(program, logs, decisions, today, lighterSpans(program, logs, decisions, today, readiness))
   const suggestions = [
     ...(position.kind === 'in-week' && planned

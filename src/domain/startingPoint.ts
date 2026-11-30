@@ -2,9 +2,10 @@
  * The Starting point (CONTEXT.md): estimates the athlete gives once, at
  * first launch, so the first weeks aren't RPE-only runs and calibrations
  * from an empty bar. An estimated 1 km split between Stations stands in for
- * the Compromised run test until the first real one; an estimated Working
- * weight starts a lift's calibration higher (src/domain/lifts.ts). A real
- * result always wins over an estimate.
+ * the Compromised run test until the first real one, and again whenever the
+ * athlete sets it after a test, until the next; an estimated Working weight
+ * starts a lift's calibration higher (src/domain/lifts.ts). A real Working
+ * weight always wins over its estimate.
  *
  * One record, synced like Pain reports: the later edit wins. Skipping is a
  * record too, with nothing in it, so the screen shows once.
@@ -77,14 +78,14 @@ export function startingWeights(point: StartingPoint | null, weights: WorkingWei
 /** A Starting point field as Settings shows it: the estimate, or the real result that replaced it. */
 export interface StartingField {
   value: number | null
-  /** A real result: the field is read-only. */
+  /** A real result stands. A lift's is then read-only; the split can still be set over its test. */
   real: boolean
 }
 
 /**
- * The Starting point as Settings shows it. The split stays editable until a
- * Compromised run test sets the Training paces: then it shows that test's
- * Race run pace, read-only.
+ * The Starting point as Settings shows it. The split is always editable: once
+ * a Compromised run test sets the Training paces it shows that test's Race
+ * run pace, and a change to it stands until the next test.
  */
 export function startingFields(
   point: StartingPoint | null,

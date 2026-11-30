@@ -77,8 +77,8 @@ describe('the Threshold adjustment', () => {
 
   it('applies to paces from a test and from an estimate alike', () => {
     const logs = [testLog(2, '2026-11-18', [290, 300, 305, 313])]
-    expect(currentPaces(logs, 330, localDate('2026-11-18'), 10)?.threshold).toBe(302 - 15 - 10)
-    expect(currentPaces([], 330, localDate('2026-11-10'), -5)).toMatchObject({ threshold: 320, estimate: true })
+    expect(currentPaces(logs, est(330), localDate('2026-11-18'), 10)?.threshold).toBe(302 - 15 - 10)
+    expect(currentPaces([], est(330), localDate('2026-11-10'), -5)).toMatchObject({ threshold: 320, estimate: true })
   })
 
   it('reaches the Coach’s paces and the Run’s target', () => {
@@ -143,15 +143,31 @@ describe('the Compromised run test', () => {
   })
 })
 
+/** A Starting point split, set before any log here unless a time is given. */
+const est = (splitSeconds: number | null, updatedAt = '2026-11-05T12:00:00.000Z') => ({ splitSeconds, updatedAt })
+
 describe('current Training paces', () => {
   it('come from the latest Done test, from its day on, whatever the estimate', () => {
     const logs = [testLog(2, '2026-11-18', [290, 300, 305, 313])]
-    expect(currentPaces(logs, 330, localDate('2026-11-18'))).toEqual(trainingPaces(302))
-    expect(currentPaces(logs, 330, localDate('2026-11-17'))).toEqual(trainingPaces(330, { estimate: true }))
+    expect(currentPaces(logs, est(330), localDate('2026-11-18'))).toEqual(trainingPaces(302))
+    expect(currentPaces(logs, est(330), localDate('2026-11-17'))).toEqual(trainingPaces(330, { estimate: true }))
   })
 
   it('before any test, are estimated from the Starting point’s split exactly as from a test', () => {
-    expect(currentPaces([], 330, localDate('2026-11-10'))).toEqual({ ...trainingPaces(330), estimate: true })
+    expect(currentPaces([], est(330), localDate('2026-11-10'))).toEqual({ ...trainingPaces(330), estimate: true })
+  })
+
+  it('take a split set after the latest test was logged, as an estimate, until the next test', () => {
+    const logged = '2026-11-18T23:00:00.000Z'
+    const logs = [testLog(2, '2026-11-18', [290, 300, 305, 313], { updatedAt: logged })]
+    const day = localDate('2026-11-30')
+    expect(currentPaces(logs, est(285, '2026-11-30T15:00:00.000Z'), day)).toEqual(trainingPaces(285, { estimate: true }))
+    // Emptied again, the test stands; so does it over a split from before it.
+    expect(currentPaces(logs, est(null, '2026-11-30T16:00:00.000Z'), day)).toEqual(trainingPaces(302))
+    expect(currentPaces(logs, est(285, '2026-11-18T12:00:00.000Z'), day)).toEqual(trainingPaces(302))
+    // The Week 9 test, logged later, replaces the split in its turn.
+    const next = testLog(9, '2027-01-06', [280, 285, 290, 293], { updatedAt: '2027-01-06T23:00:00.000Z' })
+    expect(currentPaces([...logs, next], est(285, '2026-11-30T15:00:00.000Z'), localDate('2027-01-06'))).toEqual(trainingPaces(287))
   })
 
   it('stay null without a test or an estimate, so runs go by RPE', () => {
@@ -160,7 +176,7 @@ describe('current Training paces', () => {
 
   it('reach the Coach, which shows them for the runs', () => {
     const week2 = localDate('2026-11-17')
-    const startingPoint = { splitSeconds: 330, weights: {}, updatedAt: 'x' }
+    const startingPoint = { splitSeconds: 330, weights: {}, updatedAt: '2026-11-05T12:00:00.000Z' }
     expect(coach({ program, today: week2, startingPoint }).paces).toEqual(trainingPaces(330, { estimate: true }))
     expect(coach({ program, today: week2 }).paces).toBeNull()
     const logs = [testLog(2, '2026-11-17', [290, 300, 305, 313])]

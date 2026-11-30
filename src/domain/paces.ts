@@ -8,8 +8,9 @@
  * athlete may move Threshold pace a few s/km either way in Settings (the
  * Threshold adjustment); Race run and Easy pace stay as the test set them. Before
  * the first test, the Starting point's estimated 1 km split stands in for
- * the test, and the paces are marked as estimates. With neither, run
- * Prescriptions stay RPE only.
+ * the test, and the paces are marked as estimates. The split stays the
+ * athlete's to set: one typed after the latest test was logged stands in the
+ * same way until the next test. With neither, run Prescriptions stay RPE only.
  *
  * Paces are seconds per km. Indoor runs read as treadmill speed, then the pace
  * per km, then the incline; Outdoor runs as pace per km alone.
@@ -138,33 +139,50 @@ export function runTestResult(log: SessionLog): RunTestResult | null {
   }
 }
 
-/** The latest Done Compromised run test on or before `today`, or null before the first. */
-export function latestRunTest(logs: SessionLog[], today: LocalDate): RunTestResult | null {
-  let latest: RunTestResult | null = null
+/** The latest Done Compromised run test on or before `today` with its log, or null before the first. */
+function latestTest(logs: SessionLog[], today: LocalDate): { result: RunTestResult; log: SessionLog } | null {
+  let latest: { result: RunTestResult; log: SessionLog } | null = null
   for (const log of logs) {
     if (log.date > today) continue
     const result = runTestResult(log)
-    if (result && (!latest || result.date > latest.date || (result.date === latest.date && result.week > latest.week))) {
-      latest = result
+    const last = latest?.result
+    if (result && (!last || result.date > last.date || (result.date === last.date && result.week > last.week))) {
+      latest = { result, log }
     }
   }
   return latest
 }
 
+/** The latest Done Compromised run test on or before `today`, or null before the first. */
+export function latestRunTest(logs: SessionLog[], today: LocalDate): RunTestResult | null {
+  return latestTest(logs, today)?.result ?? null
+}
+
+/** The Starting point's 1 km split and when it was last set: all the paces need of it. */
+export interface SplitEstimate {
+  splitSeconds: number | null
+  /** ISO instant of the last edit. */
+  updatedAt: string
+}
+
 /**
  * The Training paces today: from the latest Done Compromised run test, from
  * its day on; before the first, estimated from the Starting point's split;
- * or none. Either way Threshold carries the athlete's adjustment.
+ * or none. Whichever was entered last stands: a split set after the latest
+ * test was logged replaces it, as an estimate, until the next test. Either
+ * way Threshold carries the athlete's adjustment.
  */
 export function currentPaces(
   logs: SessionLog[],
-  estimatedSplit: number | null,
+  estimate: SplitEstimate | null,
   today: LocalDate,
   thresholdFaster = 0,
 ): TrainingPaces | null {
-  const test = latestRunTest(logs, today)
-  if (test) return trainingPaces(test.raceRun, { thresholdFaster })
-  return estimatedSplit === null ? null : trainingPaces(estimatedSplit, { estimate: true, thresholdFaster })
+  const test = latestTest(logs, today)
+  const split = estimate?.splitSeconds ?? null
+  const setSince = split !== null && test !== null && estimate!.updatedAt > test.log.updatedAt
+  if (test && !setSince) return trainingPaces(test.result.raceRun, { thresholdFaster })
+  return split === null ? null : trainingPaces(split, { estimate: true, thresholdFaster })
 }
 
 /** An effort with no pace to hold, whatever the Training paces: "Hard, by feel". Controlled is Threshold. */

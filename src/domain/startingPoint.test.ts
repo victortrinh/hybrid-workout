@@ -67,7 +67,7 @@ describe('startingFields', () => {
     })
   })
 
-  it('show the split, editable, until a Compromised run test sets the paces: then its Race run pace, read-only', () => {
+  it('show the estimated split until a Compromised run test sets the paces: then its Race run pace', () => {
     expect(startingFields(POINT, {}, trainingPaces(330, { estimate: true })).split).toEqual({ value: 330, real: false })
     expect(startingFields(POINT, {}, trainingPaces(302)).split).toEqual({ value: 302, real: true })
   })
