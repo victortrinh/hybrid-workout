@@ -231,7 +231,7 @@ The app keeps Session logs in the phone's IndexedDB and its settings, Starting p
 
 ### 6. Check it
 
-Open the app. It should show the Starting point screen (no estimated split, no Working weights yet), then Today with Week 1, the countdown to Thursday 22 April 2027 and Up next from HYROX A, HYROX B, Run and Strength. `/api/health` still answers `{"ok":true,"db":true}`.
+Open the app. It should show the Starting point screen (no estimated split, no Working weights yet), then Today with Week 1, the countdown to Thursday 22 April 2027 and Up next from the Week's Bucket. `/api/health` still answers `{"ok":true,"db":true}`.
 
 ### Undo
 

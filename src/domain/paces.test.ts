@@ -287,13 +287,6 @@ describe('run Prescriptions with Training paces', () => {
     expect(describeSession(session(3, 'run'), outdoor(307)).target).toBe('4:52/km · RPE 6–7 · 90″ jog')
   })
 
-  it('give Compromised intervals Race run pace', () => {
-    expect(describeSession(session(6, 'run'), outdoor(307)).target).toBe('1 km, then Wall balls, each round · Race load · 5:07/km')
-    expect(describeSession(session(6, 'run'), indoor(307)).target).toBe(
-      '1 km, then Wall balls, each round · Race load · 11.7 km/h · 5:07/km · 1% incline',
-    )
-  })
-
   it('give the Easy run an easy range', () => {
     expect(describeSession(session(3, 'easy'), indoor(307)).target).toBe('9.1–9.8 km/h · 6:07–6:37/km · 1% incline · RPE 2–4')
   })

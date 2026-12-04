@@ -700,34 +700,33 @@ const hyroxB = (week: number, date: string, seconds: [ski: number, jumps: number
   ).map(([part, pounds, meters, reps], i) => ({ round: i + 1, part, pounds, meters, reps, seconds: seconds[i] })),
 })
 
-test('a Deload HYROX session runs three rounds, without the Station done best last time, and no Station targets', async ({ page }) => {
-  // Wednesday of Week 5, a Deload week: the wall balls matched their best in Week 4, every other Station came in slower.
+test('a Deload HYROX session runs six rounds, without the two Stations done best last time, and no Station targets', async ({ page }) => {
+  // Wednesday of Week 5, a Deload week: in Week 4 the wall balls matched their best and the jumps came closest to theirs.
   const wednesday = new Date('2026-12-09T12:00:00-05:00')
   const history = caughtUp(4, [hyroxB(3, '2026-11-25', [58, 48, 52, 72]), hyroxB(4, '2026-12-02', [62, 50, 56, 70])])
   await serveHistory(page, history)
   await page.clock.install({ time: aMinuteBefore(wednesday) })
   await page.goto('/')
-  await doToday(page, bucketRow(page, /^HYROX B/))
+  await doToday(page, bucketRow(page, /^HYROX/))
   await page.clock.pauseAt(new Date(wednesday.getTime() + 1000))
   await page.getByRole('button', { name: 'Show the Prescription' }).click()
-  const sheet = page.getByRole('dialog', { name: /^HYROX B, / })
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([/^Warm-up/, ...[1, 2, 3].map((n) => new RegExp(`^Round ${n}`)), /^Cooldown/])
-  const three = [/^SkiErg\s·\s250\sm$/, /^Burpee broad jumps\s·\s20\sm$/, /^Row\s·\s250\sm$/]
-  await expect(sheet.getByRole('listitem').filter({ hasNotText: /^(Run|Easy jog|Walk)/ })).toHaveText(three)
+  const sheet = page.getByRole('dialog', { name: /^HYROX, / })
+  await expect(sheet.getByRole('heading', { level: 3 }).filter({ hasText: /^Round/ })).toHaveText([1, 2, 3, 4, 5, 6].map((n) => new RegExp(`^Round ${n}`)))
+  // The row and the farmers carry, the Program's two to leave out, are in for the jumps and the wall balls.
+  await expect(sheet.getByText(/^Row\s·\s250\sm$/)).toBeVisible()
+  await expect(sheet.getByText(/^Farmers carry\s·\s100\sm/).first()).toBeVisible()
+  await expect(sheet.getByText(/^(Burpee broad jumps|Wall balls)/)).toHaveCount(0)
   await expect(sheet.getByText(/Station target/)).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Start HYROX B' }).click()
+  await page.getByRole('button', { name: 'Start HYROX' }).click()
   await expect(page).toHaveURL('/live')
-  const s = live(page)
-  // Nothing left to load without the wall balls: no Set up.
+  // Set up follows the Stations kept: the sleds, the carry and the lunges, no ball.
   await expect(page.getByRole('list', { name: 'Blocks' }).getByRole('listitem')).toHaveText([
     /^Warm-up/,
-    ...[1, 2, 3].map((n) => new RegExp(`^Round ${n} of 3`)),
+    /^Set up\s*4 Stations$/,
+    ...[1, 2, 3, 4, 5, 6].map((n) => new RegExp(`^Round ${n} of 6`)),
     /^Cooldown/,
   ])
-  await s.skip.click()
-  await expect(s.block).toHaveText(/^Ready\?\sUp\snext:\sRound\s1\sof\s3\s·\s400\sm\srun$/)
-  await s.start.click()
   await expect(page.locator('header')).not.toContainText('Station target')
 })

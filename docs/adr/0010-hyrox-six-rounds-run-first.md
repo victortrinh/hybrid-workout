@@ -2,6 +2,8 @@
 
 [ADR-0009](0009-hyrox-race-pace-continuous-rounds.md) took Foundation and Build early from 4 rounds to 8, runs at Race run pace, no rest. The athlete did it the next day and found it too much: the rounds were the problem, not the pace or the lack of rest. Four rounds was underloaded and eight overshot, so on 11 November 2026 the dose was set between them, and the round was turned round to match the race.
 
+*Amended by [ADR-0012](0012-one-hyrox-session-three-required.md): this holds for Weeks 1–4; from Week 5 one HYROX Session goes through all eight Stations once.*
+
 From Week 1, including the Week under way and a Session already Up next:
 
 - **6 rounds where the Stations are short.** Foundation (Weeks 1–5) and Build early (6–10) do the four Stations, then the last two again: carry and lunges in HYROX A, row and wall balls in HYROX B. Build late and Race specific stay at 4 rounds.

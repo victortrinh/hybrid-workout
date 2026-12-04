@@ -111,13 +111,11 @@ function lowImpact(session: Session): Session {
 }
 
 /**
- * Burpee broad jumps and sled push to an erg, interval reps cut by about 30%:
- * Threshold reps, and the rounds of Compromised intervals (a 1 km and its wall
- * balls). HYROX rounds stay four: the Stations change, not the count.
+ * Burpee broad jumps and sled push to an erg, Threshold reps cut by about
+ * 30%. HYROX keeps its rounds: the Stations change, not the count.
  */
 function eased(session: Session): Session {
-  const swapped = { ...session, blocks: offTheFloor(session.blocks) }
-  return isCompromisedIntervals(swapped) ? fewerRounds(swapped) : fewerIntervalReps(swapped)
+  return fewerIntervalReps({ ...session, blocks: offTheFloor(session.blocks) })
 }
 
 const fewerReps = (reps: number) => Math.max(1, Math.round((reps * PAIN_REPS_PERCENT) / 100))
@@ -156,27 +154,6 @@ function mainReps(session: Session): number | undefined {
     .map((e) => e.prescription)
     .find((p) => p.kind === 'intervals')
   return rx?.kind === 'intervals' ? rx.reps : undefined
-}
-
-/** A Run of Compromised intervals: each main Block a rep of a run and a Station. */
-const isCompromisedIntervals = (session: Session) =>
-  session.type === 'run' &&
-  session.blocks.filter((b) => b.main).length > 1 &&
-  session.blocks.filter((b) => b.main).every((b) => b.exercises.some((e) => e.prescription.kind === 'station'))
-
-/** Compromised intervals lose their last reps, and their minutes; the last one kept has no rest after it. */
-function fewerRounds(session: Session): Session {
-  const main = session.blocks.filter((b) => b.main)
-  const kept = fewerReps(main.length)
-  const dropped = new Set(main.slice(kept))
-  const last = main[kept - 1]
-  const saved = [...dropped].reduce((sum, b) => sum + (b.minutes ?? 0), 0)
-  return {
-    ...session,
-    headline: session.headline.replace(/^\d+(?= × )/, String(kept)),
-    minutes: session.minutes - saved,
-    blocks: session.blocks.filter((b) => !dropped.has(b)).map((b) => (b === last ? { ...b, note: undefined } : b)),
-  }
 }
 
 /**

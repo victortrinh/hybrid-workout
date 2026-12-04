@@ -73,7 +73,7 @@ describe('Program invariants', () => {
     }
   })
 
-  it('puts the plan’s Key session first: the Run, a test, HYROX A or B, or a Race simulation', () => {
+  it('marks one Key session a Week: the Run, a test, HYROX or a Race simulation', () => {
     const key = (n: number) => byNumber(n).sessions.find((s) => s.key)?.id ?? null
     expect(Object.fromEntries(weeks.map((w) => [w.number, key(w.number)]))).toEqual({
       1: 'run',
@@ -81,23 +81,23 @@ describe('Program invariants', () => {
       3: 'hyrox-a',
       4: 'hyrox-b',
       5: null,
-      6: 'hyrox-a',
-      7: 'hyrox-b',
-      8: 'run',
+      6: 'hyrox',
+      7: 'run',
+      8: 'hyrox',
       9: 'compromised-run-test',
       10: null,
-      11: 'hyrox-a',
-      12: 'hyrox-b',
-      13: 'run',
+      11: 'hyrox',
+      12: 'run',
+      13: 'hyrox',
       14: 'compromised-run-test',
       15: null,
       16: 'race-simulation',
-      17: 'hyrox-a',
+      17: 'hyrox',
       18: 'race-simulation',
       19: 'compromised-run-test',
       20: null,
       21: 'race-simulation',
-      22: 'hyrox-a',
+      22: 'hyrox',
       23: 'run',
       24: 'race',
     })
@@ -121,35 +121,41 @@ describe('Program invariants', () => {
     }
   })
 
-  it('holds a Bucket of Strength, HYROX B, Run, HYROX A and an Optional Easy run in every Week before Race week', () => {
-    for (const week of weeks.filter((w) => !w.race)) {
-      const lanes = week.sessions.map((s) => SESSION_TYPES[s.type].lane)
+  it('holds a Bucket of Strength, HYROX B, Run, HYROX A and an Optional Easy run in Weeks 1 to 4', () => {
+    for (const week of weeks.filter((w) => w.number <= 4)) {
       const run = week.compromisedRunTest ? 'test' : 'run'
-      // Build and Race specific also hold the second Easy run, offered after a fully Done Week.
-      const second = week.number >= 6 && week.number <= 21
-      const easy = second ? ['easy', 'easy'] : ['easy']
-      expect({ week: week.number, lanes }).toEqual({ week: week.number, lanes: ['strength', 'hyrox', run, 'hyrox', ...easy] })
-      expect(week.sessions.map((s) => s.optional)).toEqual([false, false, false, false, ...easy.map(() => true)])
-      expect(week.sessions.map((s) => !!s.afterFullWeek)).toEqual([false, false, false, false, false, ...(second ? [true] : [])])
-      // HYROX B the day after Strength spares the legs; HYROX A, the sleds and lunges, waits for the freshest day.
-      expect(week.sessions[1].name).toBe('HYROX B')
-      if (!week.raceSimulation) expect(week.sessions[3].name).toBe('HYROX A')
+      expect(week.sessions.map((s) => SESSION_TYPES[s.type].lane)).toEqual(['strength', 'hyrox', run, 'hyrox', 'easy'])
+      expect(week.sessions.map((s) => s.name)).toEqual([undefined, 'HYROX B', undefined, 'HYROX A', undefined])
     }
   })
 
-  it('keeps every required Session inside the 45-minute Session cap, Set up excluded, but the Race simulations', () => {
+  it('holds three required Sessions from Week 5: Strength, the Run, then one HYROX, and the Easy runs after', () => {
+    for (const week of weeks.filter((w) => w.number >= 5 && !w.race)) {
+      const lanes = week.sessions.map((s) => SESSION_TYPES[s.type].lane)
+      const run = week.compromisedRunTest ? 'test' : 'run'
+      // Two Easy runs every Week; the Taper cuts volume and keeps one.
+      const easy = week.number <= 21 ? ['easy', 'easy'] : ['easy']
+      expect({ week: week.number, lanes }).toEqual({ week: week.number, lanes: ['strength', run, 'hyrox', ...easy] })
+      expect(week.sessions.map((s) => s.optional)).toEqual([false, false, false, ...easy.map(() => true)])
+      expect(week.sessions[2].id).toBe(week.raceSimulation ? 'race-simulation' : 'hyrox')
+      // One HYROX, so it needs no name of its own.
+      expect(week.sessions[2].name).toBeUndefined()
+    }
+  })
+
+  it('keeps every required Session inside the Session cap, Set up excluded: 60 minutes for HYROX, 45 for the rest, the Race simulations exempt', () => {
     for (const s of weeks.flatMap((w) => w.sessions).filter((s) => !s.date && !s.optional)) {
-      if (s.type === 'race-simulation') expect(s.minutes).toBeGreaterThan(45)
-      else expect({ id: s.id, minutes: s.minutes <= 45 }).toEqual({ id: s.id, minutes: true })
+      if (s.type === 'race-simulation') expect(s.minutes).toBeGreaterThan(60)
+      else expect({ id: s.id, minutes: s.minutes <= (s.type === 'hyrox' ? 60 : 45) }).toEqual({ id: s.id, minutes: true })
       const timed = s.blocks.filter((b) => !b.setup && b.minutes !== undefined).reduce((sum, b) => sum + b.minutes!, 0)
       expect(timed).toBeLessThanOrEqual(s.minutes + 0.001)
     }
   })
 
-  it('makes the second Easy run 25 to 30 minutes, never Key', () => {
-    const seconds = weeks.flatMap((w) => w.sessions).filter((s) => s.afterFullWeek)
-    expect(seconds).toHaveLength(16)
-    for (const s of seconds) {
+  it('offers a second Easy run of 25 to 30 minutes in every Week from 5 to 21, never Key', () => {
+    const seconds = weeks.filter((w) => w.sessions.some((s) => s.id === 'easy-2'))
+    expect(seconds.map((w) => w.number)).toEqual(Array.from({ length: 17 }, (_, i) => i + 5))
+    for (const s of seconds.map((w) => w.sessions.at(-1)!)) {
       expect(s).toMatchObject({ id: 'easy-2', type: 'easy', optional: true, key: false, headline: '25–30′' })
       expect(s.minutes).toBeGreaterThanOrEqual(25)
       expect(s.minutes).toBeLessThanOrEqual(30)
@@ -180,12 +186,11 @@ describe('the plan’s marked Weeks', () => {
     }
   })
 
-  it('simulates the race in Weeks 16 (half A), 18 (half B) and 21 (full run), in place of HYROX A', () => {
+  it('simulates the race in Weeks 16 (half A), 18 (half B) and 21 (full run), in place of HYROX', () => {
     expect(weekNumbers((w) => w.raceSimulation)).toEqual([16, 18, 21])
     for (const n of [16, 18, 21]) {
-      expect(byNumber(n).sessions.some((s) => s.id === 'hyrox-a')).toBe(false)
+      expect(byNumber(n).sessions.some((s) => s.type === 'hyrox')).toBe(false)
       expect(session(n, 'race-simulation')).toMatchObject({ key: true })
-      expect(session(n, 'hyrox-b').name).toBe('HYROX B')
     }
     expect([16, 18, 21].map((n) => session(n, 'race-simulation').headline)).toEqual(['half A', 'half B', 'full run'])
   })
@@ -224,12 +229,19 @@ describe('the plan’s marked Weeks', () => {
 
   it('tapers in Weeks 22 and 23 with every Session type kept and each shorter, then races in Week 24', () => {
     for (const n of [22, 23]) {
-      expect(byNumber(n).sessions.map((s) => s.type)).toEqual(['strength', 'hyrox', 'run', 'hyrox', 'easy'])
+      expect(byNumber(n).sessions.map((s) => s.type)).toEqual(['strength', 'run', 'hyrox', 'easy'])
     }
-    expect(byNumber(22).sessions.map((s) => s.minutes)).toEqual([30, 25, 30, 25, 30])
-    expect(byNumber(23).sessions.map((s) => s.minutes)).toEqual([20, 20, 25, 15, 20])
-    expect(rounds(session(22, 'hyrox-a'))).toEqual(['run 600 → sled-push 25', 'run 600 → sled-pull 25', 'run 600 → sandbag-lunges 50'])
-    expect(rounds(session(23, 'hyrox-b'))).toEqual(['run 400 → skierg 500', 'run 400 → wall-balls 50'])
+    expect(byNumber(22).sessions.map((s) => s.minutes)).toEqual([30, 30, 35, 30])
+    expect(byNumber(23).sessions.map((s) => s.minutes)).toEqual([20, 25, 25, 20])
+    expect(rounds(session(22, 'hyrox'))).toEqual([
+      'run 400 → skierg 500',
+      'run 400 → sled-push 25',
+      'run 400 → sled-pull 25',
+      'run 400 → burpee-broad-jumps 40',
+      'run 400 → sandbag-lunges 50',
+      'run 400 → wall-balls 50',
+    ])
+    expect(rounds(session(23, 'hyrox'))).toEqual(['run 400 → skierg 500', 'run 400 → sled-push 25', 'run 400 → sandbag-lunges 50', 'run 400 → wall-balls 50'])
     expect(describeSession(session(22, 'run')).heading).toBe('Run, 3 × 5′')
     expect(describeSession(session(23, 'run')).heading).toBe('Run, 20′ easy + 4 × 1′')
     expect(byNumber(24).sessions.map((s) => s.id)).toEqual(['shakeout', 'station-touch', 'race'])
@@ -248,53 +260,94 @@ describe('the plan’s marked Weeks', () => {
   })
 })
 
-describe('HYROX A and HYROX B', () => {
-  it('trains the sleds and carries in A and the ergs, the jumps and the ball in B, in race order, wall balls last', () => {
+describe('HYROX', () => {
+  it('in Weeks 1 to 4 trains the sleds and carries in A and the ergs, the jumps and the ball in B, in race order, wall balls last', () => {
     const a = ['run 400 → sled-push 25', 'run 400 → sled-pull 25', 'run 400 → farmers-carry 100', 'run 400 → sandbag-lunges 25']
     const b = ['run 400 → skierg 250', 'run 400 → burpee-broad-jumps 20', 'run 400 → row 250', 'run 400 → wall-balls 25']
     // Six rounds: the four Stations, then the last two again.
     expect(rounds(session(1, 'hyrox-a'))).toEqual([...a, ...a.slice(2)])
     expect(rounds(session(1, 'hyrox-b'))).toEqual([...b, ...b.slice(2)])
-    for (const s of weeks.flatMap((w) => w.sessions).filter((s) => s.id === 'hyrox-b')) {
+    for (const s of weeks.flatMap((w) => w.sessions).filter((s) => s.id === 'hyrox-b' || s.id === 'hyrox')) {
       expect(rounds(s).at(-1)).toMatch(/→ wall-balls \d+$/)
     }
   })
 
-  it('climbs the Station volume table Phase by Phase, with the run before each Station', () => {
-    const volumes = (n: number, id: string) => rounds(session(n, id))
-    const lastTwoAgain = (r: string[]) => [...r, ...r.slice(2)]
-    expect(volumes(6, 'hyrox-a')).toEqual(
-      lastTwoAgain(['run 400 → sled-push 25', 'run 400 → sled-pull 25', 'run 400 → farmers-carry 100', 'run 400 → sandbag-lunges 50']),
-    )
-    expect(volumes(6, 'hyrox-b')).toEqual(
-      lastTwoAgain(['run 400 → skierg 500', 'run 400 → burpee-broad-jumps 40', 'run 400 → row 500', 'run 400 → wall-balls 50']),
-    )
-    expect(volumes(11, 'hyrox-a')).toEqual(['run 1000 → sled-push 50', 'run 1000 → sled-pull 50', 'run 1000 → farmers-carry 200', 'run 1000 → sandbag-lunges 75'])
-    expect(volumes(11, 'hyrox-b')).toEqual(['run 1000 → skierg 750', 'run 1000 → burpee-broad-jumps 60', 'run 1000 → row 750', 'run 1000 → wall-balls 75'])
-    expect(volumes(17, 'hyrox-a')).toEqual([
-      'run 1000 → sled-push 50',
-      'run 1000 → sled-pull 50',
-      'run 1000 → farmers-carry 200',
-      'run 1000 → sandbag-lunges 100',
+  it('goes through all eight Stations in race order from Week 5, the Station volume climbing Phase by Phase', () => {
+    const volumes = (n: number) => rounds(session(n, 'hyrox'))
+    expect(volumes(6)).toEqual([
+      'run 600 → skierg 500',
+      'run 600 → sled-push 25',
+      'run 600 → sled-pull 25',
+      'run 600 → burpee-broad-jumps 40',
+      'run 600 → row 500',
+      'run 600 → farmers-carry 100',
+      'run 600 → sandbag-lunges 50',
+      'run 600 → wall-balls 50',
     ])
-    // B's runs stay at 600 m in Race specific so the Session fits the cap.
-    expect(volumes(17, 'hyrox-b')).toEqual(['run 600 → skierg 1000', 'run 600 → burpee-broad-jumps 80', 'run 600 → row 1000', 'run 600 → wall-balls 100'])
+    expect(volumes(11)).toEqual([
+      'run 400 → skierg 750',
+      'run 400 → sled-push 50',
+      'run 400 → sled-pull 50',
+      'run 400 → burpee-broad-jumps 60',
+      'run 400 → row 750',
+      'run 400 → farmers-carry 200',
+      'run 400 → sandbag-lunges 75',
+      'run 400 → wall-balls 75',
+    ])
+    expect(volumes(17)).toEqual([
+      'run 400 → skierg 1000',
+      'run 400 → sled-push 50',
+      'run 400 → sled-pull 50',
+      'run 400 → burpee-broad-jumps 80',
+      'run 400 → row 1000',
+      'run 400 → farmers-carry 200',
+      'run 400 → sandbag-lunges 100',
+      'run 400 → wall-balls 100',
+    ])
+    expect(volumes(19)).toEqual(volumes(17))
   })
 
-  it('is 6 rounds through Build early, then 4, and 3 in every Deload, Race load kept; Week 20 at half volume', () => {
+  it('alternates Build late: a Stations week with short runs, then a Runs week of 800 m runs at half race volume', () => {
+    expect(rounds(session(13, 'hyrox'))).toEqual(rounds(session(11, 'hyrox')))
+    for (const n of [12, 14]) {
+      expect(rounds(session(n, 'hyrox'))).toEqual([
+        'run 800 → skierg 500',
+        'run 800 → sled-push 25',
+        'run 800 → sled-pull 25',
+        'run 800 → burpee-broad-jumps 40',
+        'run 800 → row 500',
+        'run 800 → farmers-carry 100',
+        'run 800 → sandbag-lunges 50',
+        'run 800 → wall-balls 50',
+      ])
+      expect(session(n, 'hyrox').note).toMatch(/^A Runs week/)
+    }
+    expect(session(11, 'hyrox').note).toMatch(/^A Stations week/)
+  })
+
+  it('is 6 rounds in Weeks 1 to 4, then 8, and 6 in every Deload, Race load kept; Week 20 at half volume', () => {
     for (const week of weeks.filter((w) => w.number <= 21)) {
       for (const s of week.sessions.filter((s) => s.type === 'hyrox')) {
-        const expected = week.deload || (week.number === 21 && s.id === 'hyrox-b') ? 3 : week.number <= 10 ? 6 : 4
+        const expected = week.deload || week.number <= 4 ? 6 : 8
         expect({ week: week.number, id: s.id, rounds: rounds(s).length }).toEqual({ week: week.number, id: s.id, rounds: expected })
       }
     }
-    expect(rounds(session(5, 'hyrox-a'))).toEqual(['run 400 → sled-push 25', 'run 400 → sled-pull 25', 'run 400 → sandbag-lunges 25'])
-    expect(rounds(session(15, 'hyrox-a'))).toEqual(['run 1000 → sled-push 50', 'run 1000 → sled-pull 50', 'run 1000 → sandbag-lunges 75'])
-    expect(rounds(session(20, 'hyrox-b'))).toEqual(['run 600 → skierg 500', 'run 600 → burpee-broad-jumps 40', 'run 600 → wall-balls 50'])
+    // The row and the farmers carry are left out until the logs say otherwise.
+    expect(rounds(session(5, 'hyrox'))).toEqual([
+      'run 400 → skierg 250',
+      'run 400 → sled-push 25',
+      'run 400 → sled-pull 25',
+      'run 400 → burpee-broad-jumps 20',
+      'run 400 → sandbag-lunges 25',
+      'run 400 → wall-balls 25',
+    ])
+    expect(rounds(session(15, 'hyrox')).at(-2)).toBe('run 400 → sandbag-lunges 75')
+    expect(rounds(session(20, 'hyrox')).at(-1)).toBe('run 400 → wall-balls 50')
+    expect(session(5, 'hyrox').spareRounds?.map((b) => b.exercises[1].name)).toEqual(['Row', 'Farmers carry'])
   })
 
   it('runs every HYROX run at Race run pace, RPE 7–8, with no rest prescribed between rounds', () => {
-    for (const s of weeks.flatMap((w) => w.sessions).filter((s) => s.id === 'hyrox-a' || s.id === 'hyrox-b')) {
+    for (const s of weeks.flatMap((w) => w.sessions).filter((s) => ['hyrox-a', 'hyrox-b', 'hyrox'].includes(s.id))) {
       for (const block of s.blocks.filter((b) => b.main)) {
         const run = block.exercises.find((e) => e.prescription.kind === 'run')!
         expect(run.prescription).toMatchObject({ effort: { pace: 'race-run', rpe: [7, 8] } })
@@ -303,14 +356,11 @@ describe('HYROX A and HYROX B', () => {
     }
   })
 
-  it('calculates HYROX minutes at the default Race run pace and Station times, not a flat 45', () => {
-    const minutes = (n: number) => [session(n, 'hyrox-a').minutes, session(n, 'hyrox-b').minutes]
-    expect(minutes(1)).toEqual([30, 30])
-    expect(minutes(5)).toEqual([20, 20])
-    expect(minutes(6)).toEqual([30, 35])
-    expect(minutes(10)).toEqual([20, 25])
-    expect(minutes(11)).toEqual([40, 45])
-    expect(minutes(17)).toEqual([45, 40])
+  it('calculates HYROX minutes at the default Race run pace and Station times, not a flat hour', () => {
+    expect([session(1, 'hyrox-a').minutes, session(1, 'hyrox-b').minutes]).toEqual([30, 30])
+    const minutes = (...ns: number[]) => ns.map((n) => session(n, 'hyrox').minutes)
+    expect(minutes(5, 10, 15, 20)).toEqual([30, 35, 45, 35])
+    expect(minutes(6, 11, 12, 17)).toEqual([50, 55, 60, 60])
   })
 
   it('reads as rounds of a run at Race run pace then a Station, at Race load', () => {
@@ -323,17 +373,11 @@ describe('HYROX A and HYROX B', () => {
   })
 
   it('sets up once, untimed, before round 1, so it’s in neither the minutes nor the Training load', () => {
-    const blocks = session(11, 'hyrox-a').blocks
-    expect(blocks.map((b) => [b.name, b.minutes])).toEqual([
-      ['Warm-up', 5],
-      ['Set up', undefined],
-      ['Round 1', 7.6],
-      ['Round 2', 8.5],
-      ['Round 3', 6.7],
-      ['Round 4', 8],
-      ['Cooldown', 4],
-    ])
-    expect(session(11, 'hyrox-a').minutes).toBe(40)
+    const blocks = session(4, 'hyrox-a').blocks
+    expect(blocks.map((b) => b.name)).toEqual(['Warm-up', 'Set up', 'Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6', 'Cooldown'])
+    expect(blocks.find((b) => b.setup)!.minutes).toBeUndefined()
+    expect(session(11, 'hyrox').blocks.map((b) => b.name)).toEqual(['Warm-up', 'Set up', ...Array.from({ length: 8 }, (_, i) => `Round ${i + 1}`), 'Cooldown'])
+    expect(session(11, 'hyrox').blocks.find((b) => b.setup)!.minutes).toBeUndefined()
     expect(session(1, 'hyrox-a').blocks.filter((b) => b.setup)).toHaveLength(1)
   })
 
@@ -352,6 +396,8 @@ describe('HYROX A and HYROX B', () => {
     expect(setUp(1, 'hyrox-a').note).toBeUndefined()
     expect(loads(1, 'hyrox-b')).toEqual(['Wall balls: 13 lb ball'])
     expect(setUp(1, 'hyrox-b').note).toBe('Nothing else to load.')
+    expect(loads(6, 'hyrox')).toEqual([...loads(1, 'hyrox-a'), ...loads(1, 'hyrox-b')])
+    expect(setUp(6, 'hyrox').note).toBe('Nothing else to load.')
   })
 
   it('is the only Session type with a Set up', () => {
@@ -362,7 +408,7 @@ describe('HYROX A and HYROX B', () => {
 })
 
 describe('the Run', () => {
-  it('is Threshold intervals in Foundation, then alternates with Compromised intervals from Build', () => {
+  it('is Threshold intervals in every Week but the tests and the Deloads', () => {
     const runs = weeks.filter((w) => w.number <= 21).map((w) => [w.number, byNumber(w.number).sessions.find((s) => s.type === 'run')?.headline ?? null])
     expect(Object.fromEntries(runs)).toEqual({
       1: '3 × 7′',
@@ -370,18 +416,18 @@ describe('the Run', () => {
       3: '3 × 8′',
       4: '4 × 6′',
       5: '35′ easy',
-      6: '4 × (1 km + 20 wall balls)',
+      6: '4 × 6′',
       7: '3 × 8′',
-      8: '4 × (1 km + 20 wall balls)',
+      8: '4 × 7′',
       9: null,
       10: '35′ easy',
-      11: '5 × (1 km + 20 wall balls)',
+      11: '3 × 9′',
       12: '4 × 7′',
-      13: '5 × (1 km + 20 wall balls)',
+      13: '3 × 10′',
       14: null,
       15: '35′ easy',
       16: '3 × 8′',
-      17: '5 × (1 km + 20 wall balls)',
+      17: '4 × 7′',
       18: '4 × 6′',
       19: null,
       20: '35′ easy',
@@ -394,14 +440,6 @@ describe('the Run', () => {
       detail: '3 × 7′ / 90″ jog · Threshold effort, RPE 6–7',
       note: 'Never racing.',
     })
-  })
-
-  it('runs Compromised intervals as 1 km at Race run pace, then 20 wall balls at 13 lb', () => {
-    const run = session(6, 'run')
-    expect(rounds(run)).toEqual(Array(4).fill('run 1000 → wall-balls 20'))
-    expect(run.blocks.find((b) => b.main)!.exercises[0].prescription).toMatchObject({ effort: { pace: 'race-run' } })
-    expect(describeSession(run).summary).toBe('4 × (1 km + Wall balls)')
-    expect(describeExercise(exercises(run).find((e) => e.name === 'Wall balls')!, program.stations).detail).toBe('20 reps · 13 lb ball')
   })
 })
 
@@ -459,7 +497,7 @@ describe('Race loads', () => {
     expect(stationLoad(stations['wall-balls'])).toBe('13 lb ball')
     expect(stationLoad(stations.skierg)).toBe('')
     const detail = (id: StationId) =>
-      describeExercise(session(17, 'hyrox-a').blocks.filter((b) => b.main).flatMap((b) => b.exercises).find((e) => e.prescription.kind === 'station' && e.prescription.station === id)!, program.stations).detail
+      describeExercise(session(17, 'hyrox').blocks.filter((b) => b.main).flatMap((b) => b.exercises).find((e) => e.prescription.kind === 'station' && e.prescription.station === id)!, program.stations).detail
     expect(detail('sled-push')).toBe('50 m · 335 lb plates (7 × 45 + 20)')
     expect(detail('farmers-carry')).toBe('200 m · 2 × 55 lb')
   })

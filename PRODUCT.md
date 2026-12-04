@@ -12,7 +12,7 @@ Vite + React 19 + Tailwind v4 + react-aria-components single-page app, installab
 
 ## Users
 
-One user: Victor, an amateur hybrid athlete in Montréal training for HYROX Ottawa, Doubles Men Open, on Thursday 22 April 2027. He races with a partner but trains alone at full Race load and Station volume. He trains 4 times a week in Sessions of at most 45 minutes, plus one or two optional Easy runs, in a gym that has a sled, SkiErg, rower, wall balls, sandbags, dumbbells, a barbell, a bike and about 15 m of open floor; most winter runs are on a treadmill. He is the only person who will ever use the app.
+One user: Victor, an amateur hybrid athlete in Montréal training for HYROX Ottawa, Doubles Men Open, on Thursday 22 April 2027. He races with a partner but trains alone at full Race load and Station volume. He trains 3 times a week (Strength, a Threshold run and one HYROX session of up to an hour; the others at most 45 minutes), plus up to two optional Easy runs, in a gym that has a sled, SkiErg, rower, wall balls, sandbags, dumbbells, a barbell, a bike and about 15 m of open floor; most winter runs are on a treadmill. He is the only person who will ever use the app.
 
 ## Product Purpose
 

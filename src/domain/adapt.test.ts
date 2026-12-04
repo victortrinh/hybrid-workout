@@ -29,7 +29,7 @@ describe('lighten', () => {
   })
 
   it('shortens runs and Station work to whole steps', () => {
-    const hyrox = lighten(session(7, 'hyrox-a'), RE_ENTRY_PERCENT)
+    const hyrox = lighten(session(7, 'hyrox'), RE_ENTRY_PERCENT)
     for (const rx of prescriptions(hyrox)) {
       if (rx.kind === 'run' && rx.meters) expect(rx.meters % 100).toBe(0)
       if (rx.kind === 'station') {
@@ -37,11 +37,11 @@ describe('lighten', () => {
         if (rx.reps) expect(rx.reps % 5).toBe(0)
       }
     }
-    expect(prescriptions(hyrox).find((rx) => rx.kind === 'run' && rx.meters)).toMatchObject({ meters: 300 })
+    expect(prescriptions(hyrox).find((rx) => rx.kind === 'run' && rx.meters)).toMatchObject({ meters: 400 })
   })
 
   it('takes the Station targets off with the volume: a target is for the full volume', () => {
-    const written = session(7, 'hyrox-a')
+    const written = session(7, 'hyrox')
     const targeted: Session = {
       ...written,
       blocks: written.blocks.map((b) => ({

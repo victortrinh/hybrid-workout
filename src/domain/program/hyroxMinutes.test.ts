@@ -9,30 +9,31 @@ const rounds = (s: Session) => s.blocks.filter((b) => b.main)
 
 describe('HYROX minutes', () => {
   it('add the warm-up, cooldown, every run at Race run pace and every Station, to the nearest 5', () => {
-    // Week 11's HYROX A: 4 rounds of a Station and 1 km. At 5:00/km and 60 s a Station:
-    // 5 + 4 + 4 × (300 + 60) / 60 = 33 → 35.
-    expect(withHyroxMinutes(session(11, 'hyrox-a'), 300, () => 60).minutes).toBe(35)
-    // 4 × (300 + 30) / 60 + 9 = 31 → 30.
-    expect(withHyroxMinutes(session(11, 'hyrox-a'), 300, () => 30).minutes).toBe(30)
+    // Week 11's HYROX: 8 rounds of 400 m and a Station. At 5:00/km and 60 s a Station:
+    // 5 + 4 + 8 × (120 + 60) / 60 = 33 → 35.
+    expect(withHyroxMinutes(session(11, 'hyrox'), 300, () => 60).minutes).toBe(35)
+    // 8 × (120 + 30) / 60 + 9 = 29 → 30.
+    expect(withHyroxMinutes(session(11, 'hyrox'), 300, () => 30).minutes).toBe(30)
   })
 
   it('leave Set up out', () => {
-    const s = withHyroxMinutes(session(11, 'hyrox-a'), 300, () => 60)
+    const s = withHyroxMinutes(session(11, 'hyrox'), 300, () => 60)
     expect(s.blocks.find((b) => b.setup)?.minutes).toBeUndefined()
   })
 
   it('give each round its share, so the Blocks never add up past the Session', () => {
-    const s = withHyroxMinutes(session(11, 'hyrox-a'), 300, (id) => (id === 'sled-pull' ? 240 : 60))
-    const [push, pull] = rounds(s)
+    const s = withHyroxMinutes(session(11, 'hyrox'), 300, (id) => (id === 'sled-pull' ? 240 : 60))
+    const [, push, pull] = rounds(s)
     expect(pull.minutes!).toBeGreaterThan(push.minutes!)
     const timed = s.blocks.filter((b) => !b.setup).reduce((sum, b) => sum + b.minutes!, 0)
     expect(timed).toBeLessThanOrEqual(s.minutes)
-    expect(timed).toBeGreaterThan(s.minutes - 0.5)
+    // Each round is cut to a tenth of a minute, so eight rounds can fall short by most of one.
+    expect(timed).toBeGreaterThan(s.minutes - 1)
   })
 
-  it('time a Deload’s spare round the same way', () => {
-    const s = withHyroxMinutes(session(5, 'hyrox-a'), 300, () => 60)
-    expect(s.spareRound?.minutes).toBe(rounds(s)[0].minutes)
+  it('time a Deload’s spare rounds the same way', () => {
+    const s = withHyroxMinutes(session(5, 'hyrox'), 300, () => 60)
+    expect(s.spareRounds?.map((b) => b.minutes)).toEqual([rounds(s)[0].minutes, rounds(s)[0].minutes])
   })
 
   it('go up for a slower Race run pace', () => {
@@ -46,7 +47,7 @@ describe('HYROX minutes', () => {
   })
 
   it('are what the Program is written at: the default Race run pace and Station times', () => {
-    const s = session(11, 'hyrox-b')
+    const s = session(11, 'hyrox')
     expect(withHyroxMinutes(s, DEFAULT_RACE_RUN, (id, v) => defaultStationSeconds(stations[id], v))).toBe(s)
   })
 })

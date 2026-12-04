@@ -86,9 +86,8 @@ test('drops what is still Late as Race specific starts, and says so once', async
   await serveHistory(
     page,
     caughtUp(13, [
-      { week: 14, sessionId: 'hyrox-a', date: '2027-02-08', status: 'done' },
-      { week: 14, sessionId: 'hyrox-b', date: '2027-02-10', status: 'done' },
-      ...['hyrox-a', 'hyrox-b', 'run'].map((sessionId) => ({
+      { week: 14, sessionId: 'hyrox', date: '2027-02-08', status: 'done' },
+      ...['hyrox', 'run'].map((sessionId) => ({
         week: 15,
         sessionId,
         date: '2027-02-16',
@@ -107,7 +106,7 @@ test('drops what is still Late as Race specific starts, and says so once', async
   await expect(page.locator('p', { hasText: /· Late/ })).toHaveCount(0)
   const bucket = page.getByRole('list').filter({ hasText: 'Strength' })
   await expect(bucket.getByRole('listitem').first()).toHaveText(/^Strength.*Next$/)
-  await expect(bucket.getByRole('listitem').nth(3)).toHaveText(/^Race simulation/)
+  await expect(bucket.getByRole('listitem').nth(2)).toHaveText(/^Race simulation/)
   await expectNoAxeViolations(page)
 
   await page.getByRole('button', { name: 'Got it' }).click()

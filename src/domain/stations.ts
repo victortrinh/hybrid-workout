@@ -195,28 +195,31 @@ function lastAgainstBest(logs: readonly SessionLog[], id: StationId): number {
 }
 
 /**
- * A Deload HYROX session without the Station done best last time: the one
- * whose last log came closest to its Station best. Ties, and no logs at all,
- * keep the Program's choice. The Stations kept stay in race order.
+ * A Deload HYROX session without the Stations done best last time: those
+ * whose last log came closest to their Station best, as many as the Program
+ * drops. Ties, and no logs at all, keep the Program's choice, then race
+ * order. The Stations kept stay in race order.
  */
 function dropBestLastTime(session: Session, logs: readonly SessionLog[]): Session {
-  const spare = session.spareRound
-  const spareId = spare && roundStation(spare)
-  if (!spare || !spareId) return session
+  const spares = session.spareRounds ?? []
+  const spareIds = spares.map(roundStation).filter((id) => id !== null)
+  if (spareIds.length === 0 || spareIds.length !== spares.length) return session
   const rounds = session.blocks.filter((b) => b.main && roundStation(b) !== null)
   const ids = [...new Set(rounds.map((b) => roundStation(b)!))]
-  const score = (id: StationId) => lastAgainstBest(logs, id)
-  const drop = ids.reduce<StationId>((best, id) => (score(id) < score(best) ? id : best), spareId)
-  if (drop === spareId) return session
-  const kept = [...ids.filter((id) => id !== drop), spareId].toSorted((a, b) => stations[a].order - stations[b].order)
-  const roundOf = (id: StationId) => (id === spareId ? spare : rounds.find((b) => roundStation(b) === id)!)
+  const score = new Map([...spareIds, ...ids].map((id) => [id, lastAgainstBest(logs, id)]))
+  // Stable sort: the Program's choice first among equals, then the order the rounds come up in.
+  const dropped = [...spareIds, ...ids].toSorted((a, b) => score.get(a)! - score.get(b)!).slice(0, spareIds.length)
+  if (dropped.every((id) => spareIds.includes(id))) return session
+  const inRaceOrder = (list: StationId[]) => list.toSorted((a, b) => stations[a].order - stations[b].order)
+  const kept = inRaceOrder([...ids, ...spareIds].filter((id) => !dropped.includes(id)))
+  const roundOf = (id: StationId) => spares[spareIds.indexOf(id)] ?? rounds.find((b) => roundStation(b) === id)!
   const renamed = rounds.map((_, i) => ({ ...roundOf(kept[i % kept.length]), name: `Round ${i + 1}` }))
   const blocks = session.blocks.flatMap((b) => (b.setup ? setUpFor(b, kept) : [b]))
   const first = blocks.indexOf(rounds[0])
   return {
     ...session,
     blocks: [...blocks.slice(0, first), ...renamed, ...blocks.slice(first + rounds.length)],
-    spareRound: { ...roundOf(drop), name: `Round ${rounds.length}` },
+    spareRounds: inRaceOrder(dropped).map((id) => ({ ...roundOf(id), name: `Round ${rounds.length}` })),
   }
 }
 

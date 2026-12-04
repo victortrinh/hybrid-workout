@@ -134,18 +134,6 @@ describe('painAdapted at the ease level: no burpee broad jumps or sled push, few
     expect(mainBlocks(eased)[0].exercises[0].prescription).toMatchObject({ kind: 'intervals', reps: 2 })
   })
 
-  it('cuts Compromised intervals by about 30% too: a rep is a 1 km and its wall balls', () => {
-    const run = week(6).sessions.find((s) => s.id === 'run')!
-    expect(run.headline).toBe('4 × (1 km + 20 wall balls)')
-    const eased = painAdapted(run, 'ease')
-    expect(eased.headline).toBe('3 × (1 km + 20 wall balls)')
-    expect(mainBlocks(eased).map((b) => b.name)).toEqual(['Rep 1', 'Rep 2', 'Rep 3'])
-    expect(mainBlocks(eased).at(-1)!.note).toBeUndefined()
-    expect(eased.minutes).toBe(run.minutes - mainBlocks(run)[3].minutes!)
-    const five = week(11).sessions.find((s) => s.id === 'run')!
-    expect(painAdapted(five, 'ease').headline).toBe('4 × (1 km + 20 wall balls)')
-  })
-
   it('leaves HYROX rounds and an Easy run whole', () => {
     const easy = week(3).sessions.find((s) => s.id === 'easy')!
     expect(painAdapted(easy, 'ease')).toEqual(easy)

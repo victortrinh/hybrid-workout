@@ -317,14 +317,11 @@ describe('weekly completion', () => {
     expect(one.missed).toBe(0)
   })
 
-  it('shows the second Easy run only in a Week it was offered, and never as a miss', () => {
-    const week6 = ['hyrox-a', 'hyrox-b', 'run', 'strength'].map((id, i) => log(6, id, `2026-12-1${4 + i}`))
-    const ids = (week: number, logs: SessionLog[]) =>
-      weeklyCompletion(program, logs, localDate('2026-12-29')).find((w) => w.week === week)!.cells.map((c) => c.session.id)
-    expect(ids(7, week6)).toEqual(['strength', 'hyrox-b', 'run', 'hyrox-a', 'easy', 'easy-2'])
-    expect(ids(7, week6.slice(1))).toEqual(['strength', 'hyrox-b', 'run', 'hyrox-a', 'easy'])
-    const seven = weeklyCompletion(program, week6, localDate('2026-12-29')).find((w) => w.week === 7)!
-    expect(seven).toMatchObject({ required: 4, missed: 0 })
+  it('shows both Easy runs from Week 5, and neither as a miss', () => {
+    const seven = weeklyCompletion(program, [], localDate('2026-12-29')).find((w) => w.week === 7)!
+    expect(seven.cells.map((c) => c.session.id)).toEqual(['strength', 'run', 'hyrox', 'easy', 'easy-2'])
+    expect(seven).toMatchObject({ required: 3 })
+    expect(seven.cells.filter((c) => c.session.optional).every((c) => c.state !== 'missed')).toBe(true)
   })
 
   it('is empty before Week 1 and stops at the last Week after the Program', () => {

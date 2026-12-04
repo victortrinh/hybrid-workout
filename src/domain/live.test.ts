@@ -272,11 +272,12 @@ describe('liveBlocks', () => {
     expect(['hyrox-a', 'hyrox-b', 'run', 'strength', 'easy'].map((id) => isLiveRun(session(3, id)))).toEqual([
       false, false, true, false, true,
     ])
-    expect(isLiveRun(session(6, 'run'))).toBe(false)
+    expect(isLiveRun(session(6, 'run'))).toBe(true)
+    expect(isLiveRun(session(6, 'hyrox'))).toBe(false)
     expect(isLiveRun(session(2, 'compromised-run-test'))).toBe(false)
   })
 
-  it('runs everything live but Strength: HYROX, Compromised intervals, the test and Race simulations too', () => {
+  it('runs everything live but Strength: HYROX, the test and Race simulations too', () => {
     expect(['hyrox-a', 'hyrox-b', 'run', 'strength', 'easy'].map((id) => isLive(session(3, id)))).toEqual([
       true, true, true, false, true,
     ])
@@ -1157,7 +1158,7 @@ describe('HYROX', () => {
   })
 
   it('takes the run and the Station volume after it from the Week’s Phase', () => {
-    // Through Build early the last two Stations come up again: six rounds.
+    // In Weeks 1 to 4 the last two Stations come up again: six rounds.
     const lastTwoAgain = (r: string[]) => [...r, ...r.slice(2)]
     expect(layout(1, 'hyrox-a')).toEqual(
       lastTwoAgain(['400 m → sled-push 25 m', '400 m → sled-pull 25 m', '400 m → farmers-carry 100 m', '400 m → sandbag-lunges 25 m']),
@@ -1165,21 +1166,31 @@ describe('HYROX', () => {
     expect(layout(1, 'hyrox-b')).toEqual(
       lastTwoAgain(['400 m → skierg 250 m', '400 m → burpee-broad-jumps 20 m', '400 m → row 250 m', '400 m → wall-balls 25 reps']),
     )
-    expect(layout(6, 'hyrox-a')).toEqual(
-      lastTwoAgain(['400 m → sled-push 25 m', '400 m → sled-pull 25 m', '400 m → farmers-carry 100 m', '400 m → sandbag-lunges 50 m']),
-    )
-    expect(layout(11, 'hyrox-b')).toEqual(['1000 m → skierg 750 m', '1000 m → burpee-broad-jumps 60 m', '1000 m → row 750 m', '1000 m → wall-balls 75 reps'])
-    expect(layout(17, 'hyrox-a')).toEqual([
-      '1000 m → sled-push 50 m',
-      '1000 m → sled-pull 50 m',
-      '1000 m → farmers-carry 200 m',
-      '1000 m → sandbag-lunges 100 m',
+    // From Week 5: all eight Stations, once each, in race order.
+    expect(layout(6, 'hyrox')).toEqual([
+      '600 m → skierg 500 m',
+      '600 m → sled-push 25 m',
+      '600 m → sled-pull 25 m',
+      '600 m → burpee-broad-jumps 40 m',
+      '600 m → row 500 m',
+      '600 m → farmers-carry 100 m',
+      '600 m → sandbag-lunges 50 m',
+      '600 m → wall-balls 50 reps',
     ])
+    expect(layout(12, 'hyrox').slice(0, 2)).toEqual(['800 m → skierg 500 m', '800 m → sled-push 25 m'])
+    expect(layout(17, 'hyrox').slice(-2)).toEqual(['400 m → sandbag-lunges 100 m', '400 m → wall-balls 100 reps'])
   })
 
-  it('cuts a Deload week to three rounds, one Station left out', () => {
-    expect(layout(5, 'hyrox-a')).toEqual(['400 m → sled-push 25 m', '400 m → sled-pull 25 m', '400 m → sandbag-lunges 25 m'])
-    expect(rounds(15, 'hyrox-a')).toHaveLength(3)
+  it('cuts a Deload week to six rounds, two Stations left out', () => {
+    expect(layout(5, 'hyrox')).toEqual([
+      '400 m → skierg 250 m',
+      '400 m → sled-push 25 m',
+      '400 m → sled-pull 25 m',
+      '400 m → burpee-broad-jumps 20 m',
+      '400 m → sandbag-lunges 25 m',
+      '400 m → wall-balls 25 reps',
+    ])
+    expect(rounds(15, 'hyrox')).toHaveLength(6)
   })
 
   it('puts each run before its Station, as in the race, so the Session ends on a Station', () => {
@@ -1190,7 +1201,8 @@ describe('HYROX', () => {
   })
 
   it.each([1, 6, 17])('loads every Station at Race load in Week %i: plates on the sleds, per hand on the carry, to the nearest 5 lb', (week) => {
-    expect(loads(rounds(week, 'hyrox-a'))).toEqual({ 'sled-push': 335, 'sled-pull': 225, 'farmers-carry': 55, 'sandbag-lunges': 45 })
+    const all = week === 1 ? [...rounds(1, 'hyrox-a'), ...rounds(1, 'hyrox-b')] : rounds(week, 'hyrox')
+    expect(loads(all)).toMatchObject({ 'sled-push': 335, 'sled-pull': 225, 'farmers-carry': 55, 'sandbag-lunges': 45, 'wall-balls': 13 })
   })
 
   it('never scales the wall ball, and gives Stations without a load no pounds', () => {
@@ -1302,8 +1314,8 @@ describe('HYROX', () => {
   })
 
   it('asks about a split quicker than anyone could go, and saves it put right or untimed', () => {
-    let run = onRound1(hyroxRun(11, 'hyrox-b', '2027-01-20'))
-    // The 1 km in 5:00, then 0:14 for 750 m on the SkiErg: its tap slipped.
+    let run = onRound1(hyroxRun(11, 'hyrox', '2027-01-20'))
+    // The 400 m in 2:00, then 0:14 for 750 m on the SkiErg: its tap slipped.
     run = nextBlock(run, at(12))
     run = tap(run, at(12) + 14_000)
     expect(quickSplits(run)).toEqual([
@@ -1366,30 +1378,6 @@ describe('racing the clock on a leg', () => {
     const two = legs(done, 12, 13)
     expect(stationVerdicts(two)).toHaveLength(1)
     expect(clockedSeconds(two)).toBeGreaterThan(190)
-  })
-})
-
-describe('Compromised intervals', () => {
-  it('runs each rep as a round: the 1 km at Race run pace first, then 20 wall balls', () => {
-    const reps = liveBlocks(session(6, 'run')).filter((b) => b.kind === 'round')
-    expect(reps).toHaveLength(4)
-    for (const block of reps) {
-      expect(block).toMatchObject({ meters: 1000, runFirst: true, effort: { pace: 'race-run' } })
-      expect(block.stations).toEqual([{ station: 'wall-balls', meters: null, reps: 20, pounds: 13 }])
-      expect(roundLegs(block)).toEqual(['run', 'wall-balls'])
-    }
-  })
-
-  it('logs the run, then the wall balls, each with its split', () => {
-    let run = startRun({ week: 6, session: session(6, 'run'), date: localDate('2026-12-16'), environment: 'indoor' }, T0)
-    run = go(run, at(10))
-    expect(run.blocks[run.block].name).toBe('Round 1 of 4')
-    run = legs(run, 14.5, 16)
-    expect(stationLogs(run)).toEqual([
-      { round: 1, part: 'round', pounds: null, meters: null, reps: null, seconds: 360 },
-      { round: 1, part: 'run', pounds: null, meters: 1000, reps: null, seconds: 270 },
-      { round: 1, part: 'wall-balls', pounds: 13, meters: null, reps: 20, seconds: 90 },
-    ])
   })
 })
 

@@ -180,36 +180,14 @@ test('puts the Run the day after HYROX', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Run/)
 })
 
-test('offers a second Easy run in Build after a fully Done Week', async ({ page }) => {
-  const WEEK_6 = ['hyrox-a', 'hyrox-b', 'run', 'strength']
-  const week7Monday = new Date('2026-12-21T12:00:00-05:00')
+test('from Week 5 a Week is Strength, the Run, one HYROX and two Optional Easy runs', async ({ page }) => {
   const bucket = page.getByRole('list').filter({ hasText: 'Easy run' })
-
-  // Week 6 all Done: Week 7's Bucket holds both Easy runs, the second Optional too.
-  await serveHistory(page, caughtUp(5, weekDone(6, WEEK_6, '2026-12-14')))
-  await page.clock.setFixedTime(week7Monday)
-  await page.goto('/')
-  await expect(bucket.getByRole('listitem')).toHaveText([
-    /^Strength/,
-    /^HYROX B/,
-    /^Run/,
-    /^HYROX A/,
-    /^Easy run.*Optional$/,
-    /^Second Easy run.*Optional$/,
-  ])
-})
-
-test('keeps to one Easy run after a Week with a required Session not Done', async ({ page }) => {
-  const logs = [
-    ...weekDone(6, ['hyrox-a', 'hyrox-b', 'run'], '2026-12-14'),
-    { week: 6, sessionId: 'strength', date: '2026-12-17', status: 'swapped' as const },
-  ]
-  await serveHistory(page, caughtUp(5, logs))
+  // Monday of Week 7. Week 6 was not Done in full: the second Easy run is there all the same.
+  await serveHistory(page, caughtUp(6))
   await page.clock.setFixedTime(new Date('2026-12-21T12:00:00-05:00'))
   await page.goto('/')
-  const bucket = page.getByRole('list').filter({ hasText: 'Easy run' })
-  await expect(bucket.getByRole('listitem')).toHaveCount(5)
-  await expect(page.getByText('Second Easy run')).toHaveCount(0)
+  await expect(bucket.getByRole('listitem')).toHaveText([/^Strength/, /^Run/, /^HYROX/, /^Easy run.*Optional$/, /^Second Easy run.*Optional$/])
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Strength, /)
 })
 
 /** Every Station at full volume and Race load, as a Race simulation logs it: as in the Progress tests. */

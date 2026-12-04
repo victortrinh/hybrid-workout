@@ -207,8 +207,8 @@ function mainLifts(main: Block[], weights?: WorkingWeights): string {
 }
 
 /**
- * Rounds of a run then a Station, several main Blocks of them: HYROX,
- * Compromised intervals, the Compromised run test and the Race simulations.
+ * Rounds of a run then a Station, several main Blocks of them: HYROX, the
+ * Compromised run test and the Race simulations.
  */
 const isCircuit = (main: Block[]) => main.length > 1 && main.every((b) => b.exercises.some((e) => e.prescription.kind === 'station'))
 

@@ -10,8 +10,8 @@ import { caughtUp, caughtUpOnServer, seedLogs, serveHistory, weekDone } from './
  */
 const WEEK = { phone: 9, desktop: 14 } as Record<string, number>
 const BEFORE = {
-  9: weekDone(8, ['hyrox-a', 'hyrox-b', 'run', 'strength'], '2026-12-31'),
-  14: weekDone(13, ['hyrox-a', 'hyrox-b', 'run', 'strength'], '2027-02-04'),
+  9: weekDone(8, ['hyrox', 'run', 'strength'], '2026-12-31'),
+  14: weekDone(13, ['hyrox', 'run', 'strength'], '2027-02-04'),
 } as Record<number, ReturnType<typeof weekDone>>
 /** Wednesday noon in Toronto of Week 9 (Mon 4 Jan) or Week 14 (Mon 8 Feb). */
 const WEDNESDAY = { 9: new Date('2027-01-06T12:00:00-05:00'), 14: new Date('2027-02-10T12:00:00-05:00') } as Record<
