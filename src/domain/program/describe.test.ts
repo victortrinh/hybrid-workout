@@ -22,15 +22,6 @@ describe('describeSession', () => {
     expect(session(3, 'run').meta).toBe('45 min')
   })
 
-  it('reads Compromised intervals as rounds of 1 km and wall balls', () => {
-    expect(session(6, 'run')).toEqual({
-      heading: 'Run, 4 × (1 km + 20 wall balls)',
-      summary: '4 × (1 km + Wall balls)',
-      target: '1 km, then Wall balls, each round · Race load · Race run effort',
-      meta: '45 min',
-    })
-  })
-
   it('drops the recovery when a cut leaves a single rep', () => {
     const run = findWeek(program, 1)?.sessions.find((s) => s.id === 'run')
     if (!run) throw new Error('No Run in Week 1')
@@ -77,7 +68,8 @@ describe('describeSession', () => {
       summary: '6 × (400 m + Station)',
       target: '400 m, then Station, each round · Race load · Race run effort, RPE 7–8',
     })
-    expect(session(17, 'hyrox-b')).toMatchObject({ heading: 'HYROX B, 4 rounds', summary: '4 × (600 m + Station)' })
+    expect(session(17, 'hyrox')).toMatchObject({ heading: 'HYROX, 8 rounds', summary: '8 × (400 m + Station)' })
+    expect(session(12, 'hyrox')).toMatchObject({ heading: 'HYROX, 8 rounds', summary: '8 × (800 m + Station)' })
   })
 
   it('reads a HYROX run as the exact Race run pace and RPE 7–8 once there are Training paces', () => {
@@ -89,7 +81,7 @@ describe('describeSession', () => {
   it('adds the HYROX Set up to the minutes as an estimate, outside them', () => {
     expect(session(1, 'hyrox-a').meta).toBe('30 min + ~5′ setup')
     expect(session(3, 'hyrox-a').meta).toBe('30 min + ~5′ setup · Key session this Week')
-    expect(session(5, 'hyrox-b').meta).toBe('20 min + ~5′ setup')
+    expect(session(5, 'hyrox').meta).toBe('30 min + ~5′ setup')
     expect(session(16, 'race-simulation').meta).toBe('65 min · Key session this Week')
   })
 

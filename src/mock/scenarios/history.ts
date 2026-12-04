@@ -199,7 +199,7 @@ function build(
   const environment = options.environment ?? environmentOn(date, DEFAULT_SETTINGS)
   const blocks = liveBlocks(session)
 
-  // Rounds of runs and Stations: HYROX, Compromised intervals, the test and the Race simulations.
+  // Rounds of runs and Stations: HYROX, the test and the Race simulations.
   if (blocks.some((b) => b.round !== null)) {
     const timed = blocks.map((b, i) => ({ b, i })).filter(({ b }) => b.round !== null)
     const rounds = Math.max(...timed.map(({ b }) => b.round!))

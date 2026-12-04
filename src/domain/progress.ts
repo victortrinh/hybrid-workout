@@ -9,7 +9,7 @@
  */
 import { daysBetween, type LocalDate } from './calendar'
 import { findWeek, programStart, weekOutcome } from './coach'
-import { logFor, offeredSessions, trained, type SessionLog } from './log'
+import { logFor, trained, type SessionLog } from './log'
 import { runTestResult, type RunTestResult } from './paces'
 import { SESSION_TYPES } from './program/describe'
 import { LIFTS, type Lane, type LiftId, type Program, type Session, type Station, type StationId } from './program/types'
@@ -55,9 +55,8 @@ function weeksSoFar(program: Program, today: LocalDate): number[] {
 /** Each Week so far, Session by Session in Bucket order. */
 export function weeklyCompletion(program: Program, logs: SessionLog[], today: LocalDate): WeekCompletion[] {
   return weeksSoFar(program, today).flatMap((number) => {
-    const listed = findWeek(program, number)
-    if (!listed) return []
-    const week = offeredSessions(program, listed, logs)
+    const week = findWeek(program, number)
+    if (!week) return []
     // Misses as the Coach counts them: a Skipped Session isn't one while its Week has days left.
     const missed = new Set(weekOutcome(program, week, logs, today).skipped.map((s) => s.session.id))
     const cells = week.sessions.map((session) => {

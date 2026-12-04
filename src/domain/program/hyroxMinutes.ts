@@ -1,7 +1,7 @@
 /**
  * A HYROX Session's minutes, calculated (#178): the warm-up and cooldown, each
  * run's meters at Race run pace, and each Station's expected seconds, rounded
- * to the nearest 5. Set up is never in them. 45 stays the Session cap, a
+ * to the nearest 5. Set up is never in them. 60 is the HYROX Session cap, a
  * ceiling the minutes are checked against, not a target they are set to.
  *
  * Pure and log-free: the Program builds its Sessions with the defaults below,
@@ -65,7 +65,7 @@ function roundSeconds(block: Block, raceRun: number, stationSeconds: StationSeco
  * written, every round at Race run pace plus its Station's expected seconds,
  * the total to the nearest 5. Each round's Block gets its share of the
  * rounds' minutes by how long it is expected to take, so the Blocks add up
- * to the Session. A spare round is timed the same way. Anything but HYROX
+ * to the Session. The spare rounds are timed the same way. Anything but HYROX
  * comes back as it is.
  */
 export function withHyroxMinutes(session: Session, raceRun: number, stationSeconds: StationSeconds): Session {
@@ -80,10 +80,10 @@ export function withHyroxMinutes(session: Session, raceRun: number, stationSecon
     return m === block.minutes ? block : { ...block, minutes: m }
   }
   const blocks = session.blocks.map((b) => (b.main ? timed(b) : b))
-  const spare = session.spareRound && timed(session.spareRound)
+  const spares = session.spareRounds?.map(timed)
   // Unchanged, it stays the very Session it was.
-  if (minutes === session.minutes && spare === session.spareRound && blocks.every((b, i) => b === session.blocks[i])) {
+  if (minutes === session.minutes && (spares ?? []).every((b, i) => b === session.spareRounds![i]) && blocks.every((b, i) => b === session.blocks[i])) {
     return session
   }
-  return { ...session, minutes, blocks, ...(spare && { spareRound: spare }) }
+  return { ...session, minutes, blocks, ...(spares && { spareRounds: spares }) }
 }

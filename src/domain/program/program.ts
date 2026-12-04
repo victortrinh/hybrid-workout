@@ -1,7 +1,9 @@
 /**
  * The approved Program (docs/training-plan.md, approved 7 Nov 2026) as data.
  *
- * All 24 Weeks, built from the Session templates in the plan. Where the plan
+ * All 24 Weeks, built from the Session templates in the plan. Weeks 1–4 stay
+ * as they were trained, with HYROX A and HYROX B; from Week 5 a Week holds
+ * one HYROX Session of all eight Stations (ADR-0012). Where the plan
  * leaves a detail open (which Station a Deload HYROX Session drops, the
  * Deload volumes of the accessory lifts) the choice is made once here and
  * commented.
@@ -102,11 +104,13 @@ const halfRaceVolume = (id: StationId): Volume => {
 }
 
 // ---------------------------------------------------------------------------
-// HYROX A and HYROX B: rounds of a run at Race run pace, then a Station (ADR-0009, ADR-0010).
+// HYROX: rounds of a run at Race run pace, then a Station (ADR-0009, ADR-0010).
+// Weeks 1–4 split the Stations over HYROX A and HYROX B; from Week 5 one
+// Session goes through all eight in race order (ADR-0012).
 
 type Rotation = 'A' | 'B'
 
-/** HYROX A loads the sleds and carries; HYROX B the ergs, the jumps and the ball. Each in race order, wall balls last. */
+/** Weeks 1–4. HYROX A loads the sleds and carries; HYROX B the ergs, the jumps and the ball. Each in race order, wall balls last. */
 const ROTATION: Record<Rotation, StationId[]> = {
   A: ['sled-push', 'sled-pull', 'farmers-carry', 'sandbag-lunges'],
   B: ['skierg', 'burpee-broad-jumps', 'row', 'wall-balls'],
@@ -151,22 +155,19 @@ export const STATION_VOLUME: Record<VolumeTier, Record<StationId, Volume>> = {
 }
 
 /**
- * The run before each Station, by tier. HYROX B's stay at 600 m in Race
- * specific: its Stations take about twice as long as A's.
+ * The run before each Station, by tier, sized so the eight rounds fit the
+ * HYROX Session's hour (ADR-0012). The Stations grow from Build late, so the
+ * runs give way: the long ones come from the Runs weeks and the Race simulations.
  */
-export const RUN_METERS: Record<VolumeTier, Record<Rotation, number>> = {
-  foundation: { A: 400, B: 400 },
-  'build-early': { A: 400, B: 400 },
-  'build-late': { A: 1000, B: 1000 },
-  'race-specific': { A: 1000, B: 600 },
+export const RUN_METERS: Record<VolumeTier, number> = {
+  foundation: 400,
+  'build-early': 600,
+  'build-late': 400,
+  'race-specific': 400,
 }
 
-/**
- * How many of a Session's last Stations come up a second time, by tier: two
- * (6 rounds) in Foundation and Build early, where the Stations are short;
- * none (4 rounds) from Build late on (ADR-0010).
- */
-const REPEATS: Record<VolumeTier, number> = { foundation: 2, 'build-early': 2, 'build-late': 0, 'race-specific': 0 }
+/** A Runs week of Build late: every run twice as long, every Station at half race volume. */
+export const RUNS_WEEK_METERS = 800
 
 /** Every HYROX run: at Race run pace, RPE 7–8. Slowing one is how the athlete recovers; there's no prescribed rest. */
 const HYROX_RUN: RunEffort = { pace: 'race-run', rpe: [7, 8] }
@@ -174,25 +175,19 @@ const HYROX_RUN: RunEffort = { pace: 'race-run', rpe: [7, 8] }
 /** Rounds run straight on, the joins between repeated Stations included. */
 const CONTINUOUS = 'No rest between rounds: ease a run to recover.'
 
-/** The Stations in the order the rounds go through them: all of them, then the last `repeats` again. */
+/** Weeks 1–4: the four Stations, then the last two again (6 rounds, ADR-0010). */
 const withRepeats = (ids: StationId[], repeats: number): StationId[] => [...ids, ...ids.slice(ids.length - repeats)]
 
 /**
- * A Deload drops one Station: the Coach drops the one done best last time
- * (stations.ts). Until the logs say which, the one dropped is the middle
- * Station that is least technical: the farmers carry in A, the row in B.
- * Wall balls stay last.
+ * A Deload drops two Stations: the Coach drops the two done best last time
+ * (stations.ts). Until the logs say which, they are the two least technical:
+ * the row and the farmers carry. Wall balls stay last.
  */
-const THREE_ROUNDS: Record<Rotation, StationId[]> = {
-  A: ['sled-push', 'sled-pull', 'sandbag-lunges'],
-  B: ['skierg', 'burpee-broad-jumps', 'wall-balls'],
-}
+const DELOAD_SPARES: StationId[] = ['row', 'farmers-carry']
+const SIX_ROUNDS = RACE_ORDER.filter((id) => !DELOAD_SPARES.includes(id))
 
-/** The Taper's last Week: two rounds, the first and last Station of each. */
-const TWO_ROUNDS: Record<Rotation, StationId[]> = {
-  A: ['sled-push', 'sandbag-lunges'],
-  B: ['skierg', 'wall-balls'],
-}
+/** The Taper's last Week: four rounds, the SkiErg, a sled, the lunges and the wall balls. */
+const FOUR_ROUNDS: StationId[] = ['skierg', 'sled-push', 'sandbag-lunges', 'wall-balls']
 
 const HYROX_WARM_UP: Block = { name: 'Warm-up', minutes: 5, exercises: [easyJog(5)] }
 
@@ -219,11 +214,12 @@ function setUp(rounds: StationId[]): Block {
 }
 
 interface Circuit {
-  rotation: Rotation
+  /** Weeks 1–4 only: HYROX A or HYROX B. Without one it is the Week's one HYROX Session. */
+  rotation?: Rotation
   /** Each round's Station, in order: a Station comes up twice when the Session repeats it. */
   ids: StationId[]
-  /** A Deload Session's left-out Station, kept as its spare round. */
-  spare?: StationId
+  /** A Deload Session's left-out Stations, kept as its spare rounds. */
+  spares?: StationId[]
   volume: (id: StationId) => Volume
   runMeters: number
   key?: boolean
@@ -231,16 +227,16 @@ interface Circuit {
 }
 
 /** A round is the run at Race run pace, then one Station at its Station volume, as in the race: the Session ends on a Station. */
-function hyrox({ rotation, ids, spare, volume, runMeters, key = false, note }: Circuit): Session {
+function hyrox({ rotation, ids, spares = [], volume, runMeters, key = false, note }: Circuit): Session {
   const round = (id: StationId, i: number): Block => ({
     name: `Round ${i + 1}`,
     main: true,
     exercises: [{ name: 'Run', prescription: { kind: 'run', meters: runMeters, effort: HYROX_RUN } }, station(id, volume(id))],
   })
   const session: Session = {
-    id: rotation === 'A' ? 'hyrox-a' : 'hyrox-b',
+    id: rotation ? `hyrox-${rotation.toLowerCase()}` : 'hyrox',
     type: 'hyrox',
-    name: `HYROX ${rotation}`,
+    ...(rotation && { name: `HYROX ${rotation}` }),
     headline: `${ids.length} rounds`,
     minutes: 0,
     key,
@@ -252,48 +248,66 @@ function hyrox({ rotation, ids, spare, volume, runMeters, key = false, note }: C
       ...ids.map(round),
       HYROX_COOLDOWN,
     ],
-    ...(spare && { spareRound: round(spare, ids.length) }),
+    ...(spares.length > 0 && { spareRounds: spares.map((id) => round(id, ids.length - 1)) }),
   }
   // Calculated, not hand-set (#178): at the default Race run pace and Station
   // times here, then again by the Coach from the athlete's own.
   return withHyroxMinutes(session, DEFAULT_RACE_RUN, (id, v) => defaultStationSeconds(stations[id], v))
 }
 
-/** A normal Week's HYROX: the four Stations at the tier's Station volume, the last two again where they are short (6 rounds), else once (4). */
-const hyroxRounds = (rotation: Rotation, tier: VolumeTier, key = false): Session =>
+/** Weeks 1–4: HYROX A or B, its four Stations at Foundation volume, the last two again (6 rounds). */
+const hyroxSplit = (rotation: Rotation, key = false): Session =>
   hyrox({
     rotation,
-    ids: withRepeats(ROTATION[rotation], REPEATS[tier]),
-    volume: (id) => STATION_VOLUME[tier][id],
-    runMeters: RUN_METERS[tier][rotation],
+    ids: withRepeats(ROTATION[rotation], 2),
+    volume: (id) => STATION_VOLUME.foundation[id],
+    runMeters: 400,
     key,
-    note: tier === 'foundation' ? `Technique before speed. ${CONTINUOUS}` : CONTINUOUS,
+    note: `Technique before speed. ${CONTINUOUS}`,
   })
 
-/** A Deload week's HYROX: three rounds, Race load and volume kept. Week 20 halves the volume too. */
-const deloadRounds = (rotation: Rotation, tier: VolumeTier, { half = false } = {}): Session =>
+/** A normal Week's HYROX from Week 5: all eight Stations in race order at the tier's Station volume. */
+const hyroxRounds = (tier: VolumeTier, key = false): Session =>
   hyrox({
-    rotation,
-    ids: THREE_ROUNDS[rotation],
-    spare: ROTATION[rotation].find((id) => !THREE_ROUNDS[rotation].includes(id)),
+    ids: RACE_ORDER,
+    volume: (id) => STATION_VOLUME[tier][id],
+    runMeters: RUN_METERS[tier],
+    key,
+    note: tier === 'build-late' ? `A Stations week: short runs, long Stations. ${CONTINUOUS}` : CONTINUOUS,
+  })
+
+/** A Runs week of Build late: the eight runs at 800 m, every Station at half race volume. */
+const hyroxRunsWeek = (key = false): Session =>
+  hyrox({
+    ids: RACE_ORDER,
+    volume: halfRaceVolume,
+    runMeters: RUNS_WEEK_METERS,
+    key,
+    note: `A Runs week: long runs, Stations at half volume. ${CONTINUOUS}`,
+  })
+
+/** A Deload week's HYROX: six of the eight rounds, Race load and volume kept. Week 20 halves the volume too. */
+const deloadRounds = (tier: VolumeTier, { half = false } = {}): Session =>
+  hyrox({
+    ids: SIX_ROUNDS,
+    spares: DELOAD_SPARES,
     volume: half ? halfRaceVolume : (id) => STATION_VOLUME[tier][id],
-    runMeters: RUN_METERS[tier][rotation],
+    runMeters: 400,
     note: `Race load kept. Smooth, no pushing. ${CONTINUOUS}`,
   })
 
-/** The Taper's HYROX: Stations at half race volume, fewer rounds and shorter runs, Race load kept. */
-const taperRounds = (rotation: Rotation, rounds: 3 | 2, key = false): Session =>
+/** The Taper's HYROX: Stations at half race volume, fewer rounds, 400 m runs, Race load kept. */
+const taperRounds = (rounds: 6 | 4, key = false): Session =>
   hyrox({
-    rotation,
-    ids: rounds === 3 ? THREE_ROUNDS[rotation] : TWO_ROUNDS[rotation],
+    ids: rounds === 6 ? SIX_ROUNDS : FOUR_ROUNDS,
     volume: halfRaceVolume,
-    runMeters: rounds === 3 ? 600 : 400,
+    runMeters: 400,
     key,
     note: 'Race load, short. Stop well before tired.',
   })
 
 // ---------------------------------------------------------------------------
-// Run: Threshold intervals, or Compromised intervals from Build on.
+// Run: Threshold intervals.
 
 const AT_THRESHOLD: RunEffort = { pace: 'threshold', rpe: THRESHOLD_RPE }
 const AT_RACE_RUN: RunEffort = { pace: 'race-run' }
@@ -324,40 +338,6 @@ function thresholdRun(reps: number, repMinutes: number, key = false): Session {
           },
         ],
       },
-      { name: 'Cooldown', minutes: cooldown, exercises: [easyJog(cooldown)] },
-    ],
-  }
-}
-
-/** Compromised intervals: 1 km at Race run pace, then 20 wall balls, 60″ rest between. */
-function compromisedIntervals(reps: number, key = false): Session {
-  const repMinutes = 6
-  const work = reps * repMinutes
-  const warmUp = reps > 4 ? 7 : 10
-  const cooldown = 45 - warmUp - work
-  return {
-    id: 'run',
-    type: 'run',
-    headline: `${reps} × (1 km + 20 wall balls)`,
-    minutes: 45,
-    key,
-    optional: false,
-    note: 'No ball at hand: 20 air squats + 10 burpees for the wall balls.',
-    blocks: [
-      { name: 'Warm-up', minutes: warmUp, exercises: [easyJog(warmUp)] },
-      ...Array.from(
-        { length: reps },
-        (_, i): Block => ({
-          name: `Rep ${i + 1}`,
-          minutes: repMinutes,
-          main: true,
-          note: i < reps - 1 ? '60″ rest after.' : undefined,
-          exercises: [
-            { name: 'Run', prescription: { kind: 'run', meters: 1000, effort: AT_RACE_RUN } },
-            station('wall-balls', { reps: 20 }),
-          ],
-        }),
-      ),
       { name: 'Cooldown', minutes: cooldown, exercises: [easyJog(cooldown)] },
     ],
   }
@@ -669,19 +649,14 @@ function easyRun(minutes: number, { note = 'Full sentences. No tempo, no hills.'
 const LONG_RUN = 'The long run. Full sentences. No tempo, no hills.'
 
 /**
- * The second Easy run, in Build and Race specific: offered only in a Week
- * after one whose four required Sessions were all Done. Optional like the
- * first. Not in the Taper, which cuts volume and keeps frequency.
+ * The second Easy run, in every Week from Week 5 to Week 21 (ADR-0012).
+ * Optional like the first. Not in the Taper, which cuts volume.
  */
 const secondEasyRun: Session = {
   ...easyRun(25, { id: 'easy-2', note: 'A second easy run, for keeping up: 25 to 30 minutes. Full sentences.' }),
   name: 'Second Easy run',
   headline: '25–30′',
-  afterFullWeek: true,
 }
-
-/** Every Week of Build and Race specific also holds the second Easy run, last in its Bucket. */
-const withSecondEasyRun = (weeks: Week[]): Week[] => weeks.map((w) => ({ ...w, sessions: [...w.sessions, secondEasyRun] }))
 
 // ---------------------------------------------------------------------------
 // Race simulations: race order, Race load, exempt from the Session cap.
@@ -786,59 +761,52 @@ const week = (
   sessions,
 })
 
-/** A normal Week in Bucket order: Strength, HYROX B, the Run, HYROX A and the Easy run (docs/training-plan.md, "How a Week works"). */
-const bucket = (a: Session, b: Session, run: Session, lift: Session, easy: Session) => [lift, b, run, a, easy]
+/** Weeks 1–4 in their Bucket order: Strength, HYROX B, the Run, HYROX A and the Easy run (ADR-0008). */
+const splitBucket = (a: Session, b: Session, run: Session, lift: Session, easy: Session) => [lift, b, run, a, easy]
+
+/**
+ * A Week from Week 5 in Bucket order: Strength, the Run, HYROX, then the two
+ * Easy runs (ADR-0012). A Race simulation takes HYROX's place.
+ */
+const bucket = (hyroxSession: Session, run: Session, lift: Session, easy: Session) => [lift, run, hyroxSession, easy, secondEasyRun]
 
 const foundation: Week[] = [
-  week(1, bucket(hyroxRounds('A', 'foundation'), hyroxRounds('B', 'foundation'), thresholdRun(3, 7, true), strength('build', { calibration: true }), easyRun(25))),
-  week(2, bucket(hyroxRounds('A', 'foundation'), hyroxRounds('B', 'foundation'), compromisedRunTest(2), strength('build'), easyRun(25))),
-  week(3, bucket(hyroxRounds('A', 'foundation', true), hyroxRounds('B', 'foundation'), thresholdRun(3, 8), strength('build'), easyRun(30))),
-  week(4, bucket(hyroxRounds('A', 'foundation'), hyroxRounds('B', 'foundation', true), thresholdRun(4, 6), strength('build'), easyRun(30))),
-  week(5, bucket(deloadRounds('A', 'foundation'), deloadRounds('B', 'foundation'), deloadRun, strength('build', { deload: true }), easyRun(25)), {
-    deload: true,
-  }),
+  week(1, splitBucket(hyroxSplit('A'), hyroxSplit('B'), thresholdRun(3, 7, true), strength('build', { calibration: true }), easyRun(25))),
+  week(2, splitBucket(hyroxSplit('A'), hyroxSplit('B'), compromisedRunTest(2), strength('build'), easyRun(25))),
+  week(3, splitBucket(hyroxSplit('A', true), hyroxSplit('B'), thresholdRun(3, 8), strength('build'), easyRun(30))),
+  week(4, splitBucket(hyroxSplit('A'), hyroxSplit('B', true), thresholdRun(4, 6), strength('build'), easyRun(30))),
+  week(5, bucket(deloadRounds('foundation'), deloadRun, strength('build', { deload: true }), easyRun(25)), { deload: true }),
 ]
 
 const build: Week[] = [
-  week(6, bucket(hyroxRounds('A', 'build-early', true), hyroxRounds('B', 'build-early'), compromisedIntervals(4), strength('build'), easyRun(35))),
-  week(7, bucket(hyroxRounds('A', 'build-early'), hyroxRounds('B', 'build-early', true), thresholdRun(3, 8), strength('build'), easyRun(35))),
-  week(8, bucket(hyroxRounds('A', 'build-early'), hyroxRounds('B', 'build-early'), compromisedIntervals(4, true), strength('build'), easyRun(40))),
-  week(9, bucket(hyroxRounds('A', 'build-early'), hyroxRounds('B', 'build-early'), compromisedRunTest(9), strength('build'), easyRun(40))),
-  week(10, bucket(deloadRounds('A', 'build-early'), deloadRounds('B', 'build-early'), deloadRun, strength('build', { deload: true }), easyRun(30)), {
-    deload: true,
-  }),
-  week(11, bucket(hyroxRounds('A', 'build-late', true), hyroxRounds('B', 'build-late'), compromisedIntervals(5), strength('build'), easyRun(45))),
-  week(12, bucket(hyroxRounds('A', 'build-late'), hyroxRounds('B', 'build-late', true), thresholdRun(4, 7), strength('build'), easyRun(45))),
-  week(13, bucket(hyroxRounds('A', 'build-late'), hyroxRounds('B', 'build-late'), compromisedIntervals(5, true), strength('build'), easyRun(50))),
-  week(14, bucket(hyroxRounds('A', 'build-late'), hyroxRounds('B', 'build-late'), compromisedRunTest(14), strength('build'), easyRun(50))),
-  week(15, bucket(deloadRounds('A', 'build-late'), deloadRounds('B', 'build-late'), deloadRun, strength('build', { deload: true }), easyRun(35)), {
-    deload: true,
-  }),
+  week(6, bucket(hyroxRounds('build-early', true), thresholdRun(4, 6), strength('build'), easyRun(35))),
+  week(7, bucket(hyroxRounds('build-early'), thresholdRun(3, 8, true), strength('build'), easyRun(35))),
+  week(8, bucket(hyroxRounds('build-early', true), thresholdRun(4, 7), strength('build'), easyRun(40))),
+  week(9, bucket(hyroxRounds('build-early'), compromisedRunTest(9), strength('build'), easyRun(40))),
+  week(10, bucket(deloadRounds('build-early'), deloadRun, strength('build', { deload: true }), easyRun(30)), { deload: true }),
+  // Build late alternates: a Stations week, then a Runs week.
+  week(11, bucket(hyroxRounds('build-late', true), thresholdRun(3, 9), strength('build'), easyRun(45))),
+  week(12, bucket(hyroxRunsWeek(), thresholdRun(4, 7, true), strength('build'), easyRun(45))),
+  week(13, bucket(hyroxRounds('build-late', true), thresholdRun(3, 10), strength('build'), easyRun(50))),
+  week(14, bucket(hyroxRunsWeek(), compromisedRunTest(14), strength('build'), easyRun(50))),
+  week(15, bucket(deloadRounds('build-late'), deloadRun, strength('build', { deload: true }), easyRun(35)), { deload: true }),
 ]
 
-/** Race specific: full Station volume; the Race simulations take HYROX A's place, last in the Bucket. */
+/** Race specific: full Station volume; the Race simulations take HYROX's place and bring the 1 km runs. */
 const raceSpecific: Week[] = [
-  week(16, bucket(halfSimulationA, hyroxRounds('B', 'race-specific'), thresholdRun(3, 8), strength('maintenance'), easyRun(55))),
-  week(17, bucket(hyroxRounds('A', 'race-specific', true), hyroxRounds('B', 'race-specific'), compromisedIntervals(5), strength('maintenance'), easyRun(60, { note: LONG_RUN }))),
-  week(18, bucket(halfSimulationB, hyroxRounds('B', 'race-specific'), thresholdRun(4, 6), strength('maintenance'), easyRun(50))),
-  week(19, bucket(hyroxRounds('A', 'race-specific'), hyroxRounds('B', 'race-specific'), compromisedRunTest(19), strength('maintenance'), easyRun(60, { note: LONG_RUN }))),
-  week(
-    20,
-    bucket(
-      deloadRounds('A', 'race-specific', { half: true }),
-      deloadRounds('B', 'race-specific', { half: true }),
-      deloadRun,
-      strength('maintenance', { deload: true }),
-      easyRun(35),
-    ),
-    { deload: true },
-  ),
-  week(21, bucket(fullRunSimulation, deloadRounds('B', 'race-specific', { half: true }), thresholdRun(3, 6), strength('maintenance'), easyRun(40))),
+  week(16, bucket(halfSimulationA, thresholdRun(3, 8), strength('maintenance'), easyRun(55))),
+  week(17, bucket(hyroxRounds('race-specific', true), thresholdRun(4, 7), strength('maintenance'), easyRun(60, { note: LONG_RUN }))),
+  week(18, bucket(halfSimulationB, thresholdRun(4, 6), strength('maintenance'), easyRun(50))),
+  week(19, bucket(hyroxRounds('race-specific'), compromisedRunTest(19), strength('maintenance'), easyRun(60, { note: LONG_RUN }))),
+  week(20, bucket(deloadRounds('race-specific', { half: true }), deloadRun, strength('maintenance', { deload: true }), easyRun(35)), {
+    deload: true,
+  }),
+  week(21, bucket(fullRunSimulation, thresholdRun(3, 6), strength('maintenance'), easyRun(40))),
 ]
 
 const taper: Week[] = [
-  week(22, bucket(taperRounds('A', 3, true), taperRounds('B', 3), taperThreshold, strengthTaper, easyRun(30))),
-  week(23, bucket(taperRounds('A', 2), taperRounds('B', 2), taperPickups, strengthLight, easyRun(20, { note: 'Only if fresh.' }))),
+  week(22, [strengthTaper, taperThreshold, taperRounds(6, true), easyRun(30)]),
+  week(23, [strengthLight, taperPickups, taperRounds(4), easyRun(20, { note: 'Only if fresh.' })]),
   week(
     24,
     [
@@ -858,14 +826,14 @@ const taper: Week[] = [
 ]
 
 export const program: Program = {
-  version: 3,
+  version: 4,
   raceDay: RACE_DAY,
   weekCount: 24,
   stations,
   phases: [
     { id: 'foundation', name: 'Foundation', firstWeek: 1, lastWeek: 5, weeks: foundation },
-    { id: 'build', name: 'Build', firstWeek: 6, lastWeek: 15, weeks: withSecondEasyRun(build) },
-    { id: 'race-specific', name: 'Race specific', firstWeek: 16, lastWeek: 21, weeks: withSecondEasyRun(raceSpecific) },
+    { id: 'build', name: 'Build', firstWeek: 6, lastWeek: 15, weeks: build },
+    { id: 'race-specific', name: 'Race specific', firstWeek: 16, lastWeek: 21, weeks: raceSpecific },
     // Race week stays inside the Taper Phase: the two Taper Weeks, then Week 24.
     { id: 'taper', name: 'Taper', firstWeek: 22, lastWeek: 24, weeks: taper },
   ],

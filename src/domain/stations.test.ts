@@ -172,19 +172,31 @@ describe('Station targets in the Prescription', () => {
 
   it('show none in a Deload week or the Taper', () => {
     const logs = [1, 2, 3, 4].map((w) => hyroxB(w, addDays(localDate('2026-11-10'), 7 * (w - 1)), 6, {}))
-    expect(targets(session(week(5, logs), 'hyrox-b')).every(([, t]) => t === null)).toBe(true)
+    expect(targets(session(week(5, logs), 'hyrox')).every(([, t]) => t === null)).toBe(true)
     const late = [22, 23].map((w) => week(w, logs))
     expect(late.flatMap((w) => w.sessions.flatMap(targets)).every(([, t]) => t === null)).toBe(true)
   })
 })
 
 describe('A Deload HYROX session', () => {
-  it('drops the row in B when nothing is logged yet', () => {
-    expect(roundStations(session(week(5, []), 'hyrox-b'))).toEqual(['skierg', 'burpee-broad-jumps', 'wall-balls'])
+  const SIX = ['skierg', 'sled-push', 'sled-pull', 'burpee-broad-jumps', 'sandbag-lunges', 'wall-balls']
+  const setUp = (s: Session) => s.blocks.find((b) => b.setup)!
+  const hyroxA = (w: number, date: string, carry: number) =>
+    log(w, 'hyrox-a', date, 8, [
+      at('sled-push', 60, { meters: 25 }),
+      at('sled-pull', 55, { meters: 25 }),
+      at('farmers-carry', carry, { meters: 100 }),
+      at('sandbag-lunges', 50, { meters: 25 }),
+    ])
+
+  it('drops the row and the farmers carry when nothing is logged yet', () => {
+    const s = session(week(5, []), 'hyrox')
+    expect(roundStations(s)).toEqual(SIX)
+    expect(s.spareRounds?.map((b) => b.exercises[1].name)).toEqual(['Row', 'Farmers carry'])
   })
 
-  it('drops the Station the athlete did best last time, keeping race order', () => {
-    // Week 4's wall balls matched their best; every other Station came in slower than its best.
+  it('drops the two Stations the athlete did best last time, keeping race order', () => {
+    // Week 4's wall balls matched their best and the jumps came closest; the SkiErg and the row were further off.
     const logs = [
       hyroxB(3, '2026-11-25', 8, {
         skierg: 58,
@@ -199,32 +211,32 @@ describe('A Deload HYROX session', () => {
         'wall-balls': 70,
       }),
     ]
-    const b = session(week(5, logs), 'hyrox-b')
-    expect(roundStations(b)).toEqual(['skierg', 'burpee-broad-jumps', 'row'])
-    expect(b.blocks.filter((bl) => bl.main).map((bl) => bl.name)).toEqual(['Round 1', 'Round 2', 'Round 3'])
-    expect(b.headline).toBe('3 rounds')
-    expect(b.spareRound).toMatchObject({ name: 'Round 3', exercises: [{ name: 'Run' }, { name: 'Wall balls' }] })
-    // Without the wall balls, nothing is left to load: no Set up.
-    expect(b.blocks.some((bl) => bl.setup)).toBe(false)
+    const s = session(week(5, logs), 'hyrox')
+    expect(roundStations(s)).toEqual(['skierg', 'sled-push', 'sled-pull', 'row', 'farmers-carry', 'sandbag-lunges'])
+    expect(s.blocks.filter((bl) => bl.main).map((bl) => bl.name)).toEqual(['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6'])
+    expect(s.headline).toBe('6 rounds')
+    expect(s.spareRounds?.map((b) => b.exercises.map((e) => e.name))).toEqual([
+      ['Run', 'Burpee broad jumps'],
+      ['Run', 'Wall balls'],
+    ])
+    // Set up follows the Stations kept: the carry is in, the ball is out.
+    expect(setUp(s).exercises.map((e) => e.name)).toEqual(['Sled push', 'Sled pull', 'Farmers carry', 'Sandbag lunges'])
+    expect(setUp(s).note).toBe('Nothing else to load.')
   })
-})
 
-describe('A Deload HYROX A', () => {
-  it('sets up the Station it swaps in', () => {
-    const a = (w: number, date: string, carry: number) =>
-      log(w, 'hyrox-a', date, 8, [
-        at('sled-push', 60, { meters: 25 }),
-        at('sled-pull', 55, { meters: 25 }),
-        at('farmers-carry', carry, { meters: 100 }),
-        at('sandbag-lunges', 50, { meters: 25 }),
-      ])
-    // The lunges, sleds and carry all matched their best last time: the carry, the Program's pick, stays dropped.
-    expect(roundStations(session(week(5, [a(4, '2026-12-02', 40)]), 'hyrox-a'))).toEqual(['sled-push', 'sled-pull', 'sandbag-lunges'])
-    // A slower carry: the sled push, first in race order of those at their best, goes instead.
-    const logs = [a(3, '2026-11-25', 40), a(4, '2026-12-02', 45)]
-    const s = session(week(5, logs), 'hyrox-a')
-    expect(roundStations(s)).toEqual(['sled-pull', 'farmers-carry', 'sandbag-lunges'])
-    expect(s.blocks.find((b) => b.setup)!.exercises.map((e) => e.name)).toEqual(['Sled pull', 'Farmers carry', 'Sandbag lunges'])
+  it('keeps the Program’s choice among equals, then race order', () => {
+    // One log each: the sleds, the carry and the lunges all matched their best. The carry stays dropped;
+    // the row has no log, so the sled push, first in race order of those at their best, goes in its place.
+    const s = session(week(5, [hyroxA(4, '2026-12-02', 40)]), 'hyrox')
+    expect(roundStations(s)).toEqual(['skierg', 'sled-pull', 'burpee-broad-jumps', 'row', 'sandbag-lunges', 'wall-balls'])
+    expect(setUp(s).exercises.map((e) => e.name)).toEqual(['Sled pull', 'Sandbag lunges', 'Wall balls'])
+  })
+
+  it('sets up a Station it swaps in', () => {
+    // A slower carry: both sleds, at their best, go instead.
+    const s = session(week(5, [hyroxA(3, '2026-11-25', 40), hyroxA(4, '2026-12-02', 45)]), 'hyrox')
+    expect(roundStations(s)).toEqual(['skierg', 'burpee-broad-jumps', 'row', 'farmers-carry', 'sandbag-lunges', 'wall-balls'])
+    expect(setUp(s).exercises.map((e) => e.name)).toEqual(['Farmers carry', 'Sandbag lunges', 'Wall balls'])
   })
 })
 
@@ -272,17 +284,17 @@ describe('HYROX minutes from the logs', () => {
   const minutes = (w: Week, id: string) => w.sessions.find((s) => s.id === id)!.minutes
 
   it('use the Station bests of the Weeks before, at the Race run pace', () => {
-    // Week 11's HYROX A at 5:15/km and the defaults is 40 minutes; much quicker Stations take it to 35.
-    expect(minutes(hyroxMinutes(week(11), [], null), 'hyrox-a')).toBe(40)
-    const quick = log(10, 'hyrox-a', '2027-01-26', 8, [
+    // Week 11's HYROX at 5:15/km and the defaults is 55 minutes; much quicker Stations take it to 45.
+    expect(minutes(hyroxMinutes(week(11), [], null), 'hyrox')).toBe(55)
+    const quick = log(10, 'hyrox', '2027-01-26', 8, [
       at('sled-push', 60, { meters: 50 }),
       at('sled-pull', 70, { meters: 50 }),
       at('farmers-carry', 60, { meters: 200 }),
       at('sandbag-lunges', 90, { meters: 75 }),
     ])
-    expect(minutes(hyroxMinutes(week(11), [quick], null), 'hyrox-a')).toBe(35)
+    expect(minutes(hyroxMinutes(week(11), [quick], null), 'hyrox')).toBe(45)
     // Its own Week's log never moves them.
-    expect(minutes(hyroxMinutes(week(11), [{ ...quick, week: 11 }], null), 'hyrox-a')).toBe(40)
+    expect(minutes(hyroxMinutes(week(11), [{ ...quick, week: 11 }], null), 'hyrox')).toBe(55)
   })
 
   it('go by the Training paces, the Program’s default pace without them', () => {

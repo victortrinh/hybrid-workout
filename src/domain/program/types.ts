@@ -42,7 +42,7 @@ export interface Week {
   race: boolean
   /** Things the Week asks for that aren't Sessions: rest days, kit, recovery. */
   notes?: string[]
-  /** The Bucket, in display order: Strength, HYROX B, Run, HYROX A, then the Optional session. */
+  /** The Bucket, in display order: Strength, Run, HYROX, then the Optional sessions (Weeks 1–4: Strength, HYROX B, Run, HYROX A). */
   sessions: Session[]
 }
 
@@ -57,26 +57,21 @@ export interface Session {
   type: SessionType
   /** The name it goes by where the Session type alone doesn't say which: "HYROX A". */
   name?: string
-  /** What follows the Session type in a heading: "3 × 7′" in "Run, 3 × 7′", "A" in "HYROX A". */
+  /** What follows the Session type in a heading: "3 × 7′" in "Run, 3 × 7′", "8 rounds" in "HYROX, 8 rounds". */
   headline: string
   minutes: number
   key: boolean
   optional: boolean
-  /**
-   * The second Easy run: in the Bucket only when the Week before had its
-   * four required Sessions all Done (`offeredSessions`).
-   */
-  afterFullWeek?: boolean
   /** Pinned to one day, unlike the rest of the Bucket. Only Race day so far. */
   date?: LocalDate
   /** Instruction for the whole Session: "Not all-out", "Only if fresh". */
   note?: string
   blocks: Block[]
   /**
-   * A Deload HYROX session's left-out round, the fourth Station of its
-   * rotation. The Coach swaps it back in for the Station done best last time.
+   * A Deload HYROX session's left-out rounds, one for each Station it drops.
+   * The Coach swaps one back in for a Station done better last time.
    */
-  spareRound?: Block
+  spareRounds?: Block[]
 }
 
 export interface Block {

@@ -12,7 +12,7 @@ const MINUTE = 60_000
 
 const h = history()
 for (let week = 1; week <= 4; week++) h.week(week, { optional: week % 2 === 1 })
-h.log(5, 'hyrox-a', '2026-12-07')
+h.log(5, 'hyrox', '2026-12-07')
 
 /**
  * Wednesday 9 December 2026, in Week 5, a Deload week: runs and lifts scaled

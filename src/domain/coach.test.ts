@@ -3,7 +3,7 @@ import { addDays, daysBetween, isoWeekday, localDate, localDateIn, type LocalDat
 import { DEFAULT_EQUIPMENT, equipWeek } from './equipment'
 import { coach, findWeek, prescribedWeek, programStart, weekOutcome, type CoachInput } from './coach'
 import { isLive } from './lifts'
-import { offeredSessions, type LoggedStatus, type SessionLog } from './log'
+import type { LoggedStatus, SessionLog } from './log'
 import type { PainArea, PainReport } from './pain'
 import { program } from './program/program'
 import type { Program, Session } from './program/types'
@@ -439,9 +439,8 @@ describe('Up next with Session logs', () => {
     })
 
     it('allows the Run the day after a Race simulation', () => {
-      // Week 16's Sunday: HYROX B and Strength done early in the Week, the half simulation yesterday.
+      // Week 16's Sunday: Strength done early in the Week, the half simulation yesterday.
       const logs = [
-        log(16, 'hyrox-b', '2027-02-22'),
         log(16, 'strength', '2027-02-24'),
         log(16, 'race-simulation', '2027-02-27'),
       ]
@@ -776,9 +775,8 @@ describe('Catch-up ending as Race specific starts', () => {
   /** Weeks 1–13 cleared; Week 14's test and Strength and Week 15's Strength never logged. */
   const behind = [
     ...caughtUpBefore(localDate('2027-02-08')),
-    log(14, 'hyrox-a', '2027-02-08'),
-    log(14, 'hyrox-b', '2027-02-10'),
-    ...['hyrox-a', 'hyrox-b', 'run'].map((id) => log(15, id, '2027-02-16')),
+    log(14, 'hyrox', '2027-02-08'),
+    ...['hyrox', 'run'].map((id) => log(15, id, '2027-02-16')),
   ]
   const lateIds = ['strength by coach', 'compromised-run-test by coach']
 
@@ -839,11 +837,7 @@ describe('Catch-up ending as Race specific starts', () => {
   })
 
   it('from then on misses a Week’s undone required Sessions on its Sunday, as before Catch-up', () => {
-    const logs = [
-      ...caughtUpBefore(localDate('2027-02-22')),
-      log(16, 'race-simulation', '2027-02-22'),
-      log(16, 'hyrox-b', '2027-02-24'),
-    ]
+    const logs = [...caughtUpBefore(localDate('2027-02-22')), log(16, 'race-simulation', '2027-02-22')]
     expect(missed(outcome(16, '2027-02-28', logs))).toEqual([])
     expect(missed(outcome(16, '2027-03-01', logs))).toEqual(['strength by coach', 'run by coach'])
     const day = coach({ program, today: localDate('2027-03-01'), logs })
@@ -854,63 +848,47 @@ describe('Catch-up ending as Race specific starts', () => {
 })
 
 describe('the second Optional Easy run', () => {
-  const REQUIRED = ['hyrox-a', 'hyrox-b', 'run', 'strength']
-  /** Week `n`'s four required Sessions, Monday to Thursday, all with `status` but the one at `except`. */
-  const fullWeek = (n: number, except: { at: number; status: LoggedStatus } | null = null) =>
-    REQUIRED.map((id, i) =>
-      log(n, id, addDays(week(n).startDate, i), except?.at === i ? except.status : 'done'),
-    )
+  /** Week `n`'s three required Sessions, Monday to Wednesday, all Done. */
+  const fullWeek = (n: number) => ['strength', 'run', 'hyrox'].map((id, i) => log(n, id, addDays(week(n).startDate, i)))
   const easyRows = (day: ReturnType<typeof coach>) => day.bucket.filter((e) => e.session.type === 'easy')
-  const after = (iso: string, logs: SessionLog[]) =>
+  const after = (iso: string, logs: SessionLog[] = []) =>
     coach({ program, today: localDate(iso), logs: [...caughtUpBefore(localDate(iso)), ...logs] })
 
-  it('is offered in Build after a Week whose four required Sessions were all Done', () => {
-    const day = after('2026-12-21', fullWeek(6))
-    expect(rows(day)).toEqual(['7/strength', '7/hyrox-b', '7/run', '7/hyrox-a', '7/easy', '7/easy-2'])
+  it('is in every Week from Week 5, whatever the Week before held', () => {
+    const day = after('2026-12-21')
+    expect(rows(day)).toEqual(['7/strength', '7/run', '7/hyrox', '7/easy', '7/easy-2'])
     const second = easyRows(day)[1].session
     expect(second).toMatchObject({ type: 'easy', optional: true, key: false })
     expect(second.minutes).toBeGreaterThanOrEqual(25)
     expect(second.minutes).toBeLessThanOrEqual(30)
+    // Nothing of Week 6 Done: the second Easy run is not earned.
+    const logs = caughtUpBefore(localDate('2026-12-14'))
+    expect(easyRows(coach({ program, today: localDate('2026-12-21'), logs })).filter((e) => e.week === 7)).toHaveLength(2)
   })
 
-  it('starts with Week 6, the first Week of Build', () => {
-    expect(easyRows(after('2026-12-14', fullWeek(5)))).toHaveLength(2)
-    expect(easyRows(after('2026-12-07', fullWeek(4)))).toHaveLength(1)
-  })
-
-  it.each(['partial', 'swapped', 'skipped'] as const)('is not offered after a Week with a required Session %s', (status) => {
-    expect(easyRows(after('2026-12-21', fullWeek(6, { at: 2, status })))).toHaveLength(1)
-  })
-
-  it('is not offered after a Week with a required Session not logged', () => {
-    const logs = fullWeek(6).filter((l) => l.sessionId !== 'strength')
-    const day = after('2026-12-21', logs)
-    expect(easyRows(day).filter((e) => e.week === 7)).toHaveLength(1)
-  })
-
-  it('does not need the first Easy run of the Week before', () => {
-    expect(easyRows(after('2026-12-21', [...fullWeek(6), log(6, 'easy', '2026-12-19', 'skipped')]))).toHaveLength(2)
+  it('starts with Week 5', () => {
+    expect(easyRows(after('2026-12-07'))).toHaveLength(2)
+    expect(easyRows(after('2026-11-30'))).toHaveLength(1)
   })
 
   it('waits behind the first Easy run as the Optional session', () => {
-    const week7 = fullWeek(7)
-    const day = after('2026-12-25', [...fullWeek(6), ...week7])
+    const day = after('2026-12-25', fullWeek(7))
     expect(day.upNext?.id).toBe('easy')
-    const later = after('2026-12-26', [...fullWeek(6), ...week7, log(7, 'easy', '2026-12-25')])
+    const later = after('2026-12-26', [...fullWeek(7), log(7, 'easy', '2026-12-25')])
     expect(later.upNext?.id).toBe('easy-2')
   })
 
   it('never becomes Late when its Week ends, and neither does the first', () => {
-    const day = after('2026-12-29', [...fullWeek(6), ...fullWeek(7)])
+    const day = after('2026-12-29', fullWeek(7))
     expect(day.bucket.filter((e) => e.late)).toEqual([])
     expect(day.behind).toBeNull()
-    expect(weekOutcome(program, week(7), [...fullWeek(6), ...fullWeek(7)], localDate('2027-03-01')).skipped).toEqual([])
+    expect(weekOutcome(program, week(7), fullWeek(7), localDate('2027-03-01')).skipped).toEqual([])
   })
 
-  it('is offered through Race specific, but not in the Taper', () => {
-    expect(easyRows(after('2027-03-29', fullWeek(20)))).toHaveLength(2)
-    expect(easyRows(after('2027-04-05', fullWeek(21).map((l) => (l.sessionId === 'hyrox-a' ? { ...l, sessionId: 'race-simulation' } : l))))).toHaveLength(1)
-    expect(rows(after('2027-04-19', fullWeek(23)))).toEqual(['24/shakeout', '24/station-touch', '24/race'])
+  it('is there through Race specific, but not in the Taper', () => {
+    expect(easyRows(after('2027-03-29'))).toHaveLength(2)
+    expect(easyRows(after('2027-04-05'))).toHaveLength(1)
+    expect(rows(after('2027-04-19'))).toEqual(['24/shakeout', '24/station-touch', '24/race'])
   })
 })
 
@@ -941,12 +919,11 @@ describe('Sessions not done by Sunday', () => {
 
 // ---------------------------------------------------------------------------
 // The lighter re-entry Week, after a gap in training (ADR-0007). Week 7 (Mon
-// 21 – Sun 27 Dec) done Monday to Thursday; Week 8 (Mon 28 Dec – Sun 3 Jan):
-// Strength, HYROX B, the Run (4 × (1 km + 20 wall balls), Key), HYROX A. Week
-// 10 is a Deload week.
+// 21 – Sun 27 Dec) done by Thursday; Week 8 (Mon 28 Dec – Sun 3 Jan):
+// Strength, the Run (4 × 7′), HYROX (8 rounds, Key). Week 10 is a Deload week.
 
 const CLEARED = caughtUpBefore(localDate('2026-12-21'))
-const WEEK_7 = ['hyrox-a', 'hyrox-b', 'run', 'strength'].map((id, i) => log(7, id, `2026-12-2${1 + i}`))
+const WEEK_7 = [log(7, 'strength', '2026-12-21'), log(7, 'run', '2026-12-22'), log(7, 'hyrox', '2026-12-24')]
 
 function decided(decision: Decision, id = 're-entry-w8', date = '2026-12-31'): SuggestionDecision {
   return { id, decision, date: localDate(date), updatedAt: `${date}T12:00:00.000Z` }
@@ -981,50 +958,49 @@ describe('the re-entry Suggestion', () => {
   })
 
   it('counts only Done or Partial as training: Skipped or Swapped leaves the gap open', () => {
-    const notTrained = [log(8, 'hyrox-a', '2026-12-28', 'skipped'), log(8, 'hyrox-b', '2026-12-29', 'swapped')]
+    const notTrained = [log(8, 'hyrox', '2026-12-28', 'skipped'), log(8, 'run', '2026-12-29', 'swapped')]
     expect(ids(back('2026-12-31', notTrained))).toEqual(['re-entry-w8'])
-    expect(back('2026-12-31', [log(8, 'hyrox-a', '2026-12-28', 'partial')]).suggestions).toEqual([])
+    expect(back('2026-12-31', [log(8, 'hyrox', '2026-12-28', 'partial')]).suggestions).toEqual([])
   })
 
   it('stays for the rest of the Week once the athlete is back, then goes', () => {
-    const returned = [log(8, 'hyrox-a', '2026-12-31')]
+    const returned = [log(8, 'hyrox', '2026-12-31')]
     for (const iso of ['2026-12-31', '2027-01-02']) {
       expect(back(iso, returned).suggestions).toEqual([
         expect.objectContaining({ id: 're-entry-w8', date: '2026-12-31', trigger: { lastSession: '2026-12-24', days: 7 } }),
       ])
     }
-    const rest = ['hyrox-b', 'run', 'strength'].map((id, i) => log(8, id, `2027-01-0${1 + i}`))
+    const rest = ['run', 'strength'].map((id, i) => log(8, id, `2027-01-0${1 + i}`))
     expect(ids(back('2027-01-04', [...returned, ...rest]))).not.toContain('re-entry-w8')
   })
 
   it('no longer comes from Skips: two Skipped Sessions while training goes on', () => {
     const skipped = [
-      log(7, 'hyrox-a', '2026-12-21'),
-      log(7, 'hyrox-b', '2026-12-22'),
+      log(7, 'strength', '2026-12-22'),
       log(7, 'run', '2026-12-23', 'skipped'),
-      log(7, 'strength', '2026-12-24', 'skipped'),
-      log(8, 'hyrox-a', '2026-12-28'),
+      log(7, 'hyrox', '2026-12-24', 'skipped'),
+      log(8, 'strength', '2026-12-28'),
     ]
     expect(onDay('2026-12-29', skipped).suggestions).toEqual([])
   })
 
   it('lightens the rest of the Late Week Up next comes from when the gap ends in Catch-up', () => {
-    const logs = [log(7, 'strength', '2026-12-21'), log(7, 'hyrox-b', '2026-12-22')]
+    const logs = [log(7, 'strength', '2026-12-21'), log(7, 'run', '2026-12-22')]
     const day = onDay('2026-12-30', logs)
-    expect(day.behind).toEqual({ sessions: 2, week: 7 })
+    expect(day.behind).toEqual({ sessions: 1, week: 7 })
     expect(day.suggestions).toEqual([
       expect.objectContaining({ id: 're-entry-w7', week: 7, date: '2026-12-30', trigger: { lastSession: '2026-12-22', days: 8 } }),
     ])
 
     const lighter = onDay('2026-12-30', logs, [decided('accepted', 're-entry-w7', '2026-12-30')])
-    expect(lighter.upNext).toMatchObject({ id: 'run', headline: '2 × 8′', minutes: 30 })
-    expect(lighter.bucket.filter((e) => e.week === 8).map((e) => e.session.minutes)).toEqual([45, 35, 45, 30, 40])
+    expect(lighter.upNext).toMatchObject({ id: 'hyrox', headline: '8 rounds', minutes: 34 })
+    expect(lighter.bucket.filter((e) => e.week === 8).map((e) => e.session.minutes)).toEqual([45, 45, 50, 40, 25])
     // What was done before the gap stays as it was.
     const week7 = prescribedWeek(program, 7, [...CLEARED, ...logs], [decided('accepted', 're-entry-w7', '2026-12-30')], DEFAULT_EQUIPMENT, {
       reports: [],
       today: localDate('2026-12-30'),
     })!
-    expect(week7.sessions.map((s) => s.minutes)).toEqual([45, 35, 30, 20, 23])
+    expect(week7.sessions.map((s) => s.minutes)).toEqual([45, 45, 34, 23, 17])
   })
 
   it('never lightens a Deload week, nor the Taper', () => {
@@ -1034,7 +1010,7 @@ describe('the re-entry Suggestion', () => {
     expect(coach({ program, today: localDate('2026-12-11'), logs: [...caughtUpBefore(localDate('2026-11-30')), ...week4] }).suggestions).toEqual([])
     // Week 21 done, back in Week 22.
     const week21Days = ['2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01']
-    const week21 = ['race-simulation', 'hyrox-b', 'run', 'strength'].map((id, i) => log(21, id, week21Days[i]))
+    const week21 = ['race-simulation', 'run', 'strength'].map((id, i) => log(21, id, week21Days[i]))
     const taper = coach({ program, today: localDate('2027-04-09'), logs: [...caughtUpBefore(localDate('2027-03-29')), ...week21] })
     expect(taper.position).toMatchObject({ week: 22, phase: 'taper' })
     expect(taper.suggestions.filter((s) => s.kind === 're-entry')).toEqual([])
@@ -1050,11 +1026,10 @@ describe('the re-entry Suggestion', () => {
     const day = back('2026-12-31', [], [decided('accepted')])
     expect(day.suggestions[0]).toMatchObject({ decision: 'accepted', decidedOn: '2026-12-31' })
     expect(day.upNext).toMatchObject({ id: 'strength', minutes: 30 })
-    // Week 7 was all Done, so Week 8 holds the second Easy run too.
-    expect(day.bucket.map((e) => e.session.minutes)).toEqual([30, 23, 30, 20, 27, 17])
-    expect(firstStation(day.bucket.find((e) => e.session.id === 'hyrox-a')!.session)).toEqual([
-      { kind: 'run', meters: 300, minutes: undefined, effort: { pace: 'race-run', rpe: [7, 8] } },
-      { kind: 'station', station: 'sled-push', meters: 15, reps: undefined },
+    expect(day.bucket.map((e) => e.session.minutes)).toEqual([30, 30, 34, 27, 17])
+    expect(firstStation(day.bucket.find((e) => e.session.id === 'hyrox')!.session)).toEqual([
+      { kind: 'run', meters: 400, minutes: undefined, effort: { pace: 'race-run', rpe: [7, 8] } },
+      { kind: 'station', station: 'skierg', meters: 335, reps: undefined },
     ])
   })
 
@@ -1072,10 +1047,10 @@ describe('the re-entry Suggestion', () => {
     expect(prescribedWeek(program, 8, logs, [decided('accepted')], DEFAULT_EQUIPMENT, today)?.sessions[0].minutes).toBe(30)
     expect(prescribedWeek(program, 8, logs, [decided('kept')], DEFAULT_EQUIPMENT, today)?.sessions[0].minutes).toBe(45)
     // Once back, the logs alone place the gap.
-    const returned = [...logs, log(8, 'hyrox-b', '2026-12-31')]
+    const returned = [...logs, log(8, 'hyrox', '2026-12-31')]
     expect(prescribedWeek(program, 8, returned, [decided('accepted')])?.sessions[0].minutes).toBe(30)
     expect(prescribedWeek(program, 7, returned, [decided('accepted')])).toEqual(
-      equipWeek(offeredSessions(program, findWeek(program, 7)!, returned), DEFAULT_EQUIPMENT),
+      equipWeek(findWeek(program, 7)!, DEFAULT_EQUIPMENT),
     )
   })
 })

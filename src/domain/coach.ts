@@ -8,7 +8,7 @@
 import { lighten, RE_ENTRY_PERCENT } from './adapt'
 import { addDays, daysBetween, mondayOf, type LocalDate } from './calendar'
 import { DEFAULT_EQUIPMENT, equip, equipWeek, type Equipment } from './equipment'
-import { logFor, offeredSessions, trained, type LoggedStatus, type SessionLog } from './log'
+import { logFor, trained, type LoggedStatus, type SessionLog } from './log'
 import { inOrder, painAdapted, painLevel, standingPain, type PainLevel, type PainReport } from './pain'
 import { currentPaces, type TrainingPaces } from './paces'
 import type { Phase, PhaseId, Program, Session, SessionType, Week } from './program/types'
@@ -205,8 +205,7 @@ export function coach({
   const position = positionOf(program, today)
   const shownWeek =
     position.kind === 'in-week' ? position.week : position.kind === 'before-start' ? 1 : null
-  const listed = shownWeek === null ? null : findWeek(program, shownWeek)
-  const planned = listed && offeredSessions(program, listed, logs)
+  const planned = shownWeek === null ? null : findWeek(program, shownWeek)
   const readiness: ReadinessInput = { reports: painReports, today }
   const paces = currentPaces(logs, startingPoint, today, thresholdFaster)
   const strength = strengthState(program, logs, decisions, today, lighterSpans(program, logs, decisions, today, readiness))
@@ -866,8 +865,7 @@ export function prescribedWeek(
   readiness: ReadinessInput | null = null,
   paces: TrainingPaces | null = null,
 ): Week | null {
-  const listed = findWeek(program, number)
-  const week = listed && offeredSessions(program, listed, logs)
+  const week = findWeek(program, number)
   if (!week) return null
   const suggestions = suggestionsFor(program, week, logs, decisions, readiness, readiness?.today ?? null)
   return adapt(program, week, suggestions, logs, equipment, paces)

@@ -8,18 +8,27 @@ import { caughtUpOnServer, seedLogs, weekDone } from './history'
  * each after a Week done in full (3 and 5), and every Week before caught up, so
  * nothing is Late. Week 3 is
  * done on its Saturday, after the clock of every test that reads Week 3.
+ * Week 4 still has HYROX A and B; Week 6 has the one HYROX session (ADR-0012).
  */
-const BUCKET = ['hyrox-a', 'hyrox-b', 'run', 'strength']
 const SCENARIO = {
   phone: {
     week: 4,
-    before: weekDone(3, BUCKET, '2026-11-28'),
+    before: weekDone(3, ['hyrox-a', 'hyrox-b', 'run', 'strength'], '2026-11-28'),
+    rows: [/^Strength/, /^HYROX B/, /^Run.*Next$/, /^HYROX A/, /^Easy run.*Optional$/],
+    run: 2,
+    after: /^Strength, /,
+    left: '3 Sessions left · 5 days',
     wednesday: new Date('2026-12-02T12:00:00-05:00'),
     days: { wed: 'Wed 2 December', thu: 'Thu 3 December' },
   },
   desktop: {
     week: 6,
-    before: weekDone(5, BUCKET, '2026-12-07'),
+    before: weekDone(5, ['hyrox', 'run', 'strength'], '2026-12-07'),
+    rows: [/^Strength/, /^Run.*Next$/, /^HYROX/, /^Easy run.*Optional$/, /^Second Easy run.*Optional$/],
+    run: 1,
+    // Two Sessions left and five days for them: the Coach has room to suggest a rest after today's Run.
+    after: /^Rest suggested\./,
+    left: '2 Sessions left · 5 days',
     wednesday: new Date('2026-12-16T12:00:00-05:00'),
     days: { wed: 'Wed 16 December', thu: 'Thu 17 December' },
   },
@@ -42,9 +51,7 @@ test('logging the Run as Done strikes it through on Today and changes Up next', 
   await bucket.getByRole('button', { name: /^Run/ }).click()
   await page.getByRole('button', { name: /^Do it today/ }).click()
   await expect(upNext).toHaveText(/^Run, /)
-  // Week 6 follows a Week done in full, so Build offers the second Easy run too.
-  const easy = week >= 6 ? [/^Easy run.*Optional$/, /^Second Easy run.*Optional$/] : [/^Easy run.*Optional$/]
-  await expect(bucket.getByRole('listitem')).toHaveText([/^Strength/, /^HYROX B/, /^Run.*Next$/, /^HYROX A/, ...easy])
+  await expect(bucket.getByRole('listitem')).toHaveText(s.rows)
   await expect(bucket.getByRole('listitem').first()).not.toContainText('Next')
 
   await page.goto(`/log/${week}/run`)
@@ -63,11 +70,11 @@ test('logging the Run as Done strikes it through on Today and changes Up next', 
 
   // Back on Today: struck through, the day it was done, and a new Up next.
   await expect(page).toHaveURL('/')
-  const threshold = bucket.getByRole('listitem').nth(2)
+  const threshold = bucket.getByRole('listitem').nth(s.run)
   await expect(threshold).toHaveText(/^Run.*Done, Wed$/)
   await expect(threshold.getByText('Run', { exact: true })).toHaveCSS('text-decoration-line', 'line-through')
-  await expect(upNext).toHaveText(/^Strength, /)
-  await expect(page.getByText('3 Sessions left · 5 days')).toBeVisible()
+  await expect(upNext).toHaveText(s.after)
+  await expect(page.getByText(s.left)).toBeVisible()
   await expectNoAxeViolations(page)
 
   // Stored in D1: it survives a reload and the API returns it.
@@ -192,7 +199,7 @@ test.describe('the sync endpoint', () => {
     const id = `e2e-hyrox-${testInfo.project.name}`
     const circuit = entry(testInfo.project.name, {
       id,
-      sessionId: 'hyrox-b',
+      sessionId: 'hyrox',
       stations: [
         { round: 1, part: 'skierg', pounds: null, meters: 1000, reps: null, seconds: 245 },
         { round: 1, part: 'run', pounds: null, meters: 600, reps: null, seconds: 170 },

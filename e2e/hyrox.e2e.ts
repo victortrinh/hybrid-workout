@@ -292,14 +292,14 @@ test('a split too quick to be true is asked about before saving, and saved as pu
 })
 
 test('half simulation A logs a split for every run and Station, in race order', async ({ page }) => {
-  // Wednesday of Week 16, the first of Race specific, Week 15 done and Week 16's Strength, HYROX B and Run
+  // Wednesday of Week 16, the first of Race specific, Week 15 done and Week 16's Strength and Run
   // on its Monday: the Race simulation, its Key session, Up next.
   const wednesday = new Date('2027-02-24T12:00:00-05:00')
   const sent = await serveHistory(
     page,
     caughtUp(15, [
-      ...weekDone(15, ['hyrox-a', 'hyrox-b', 'run', 'strength'], '2027-02-17'),
-      ...weekDone(16, ['strength', 'hyrox-b', 'run'], '2027-02-22'),
+      ...weekDone(15, ['hyrox', 'run', 'strength'], '2027-02-17'),
+      ...weekDone(16, ['strength', 'run'], '2027-02-22'),
     ]),
   )
   await page.clock.install({ time: aMinuteBefore(wednesday) })

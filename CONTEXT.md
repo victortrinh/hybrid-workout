@@ -30,7 +30,7 @@ A numbered Monday–Sunday period of the Program, counted back from Race day.
 _Avoid_: microcycle
 
 **Bucket**:
-The set of Sessions a Week prescribes, done on any day and in any order within that Week. Its order (Strength, HYROX B, Run, HYROX A, then the Optional sessions; ADR-0008) is how the Coach lists it and the tie-break for Up next when nothing else decides. A Session may also be done early or late, outside its Week; it still counts for its own Week. In Catch-up, the Late sessions come first in it.
+The set of Sessions a Week prescribes, done on any day and in any order within that Week: three required Sessions and the Optional sessions. Its order (Strength, Run, HYROX, then the Optional sessions; ADR-0012. Weeks 1–4, which had two HYROX sessions: Strength, HYROX B, Run, HYROX A; ADR-0008) is how the Coach lists it and the tie-break for Up next when nothing else decides. A Session may also be done early or late, outside its Week; it still counts for its own Week. In Catch-up, the Late sessions come first in it.
 _Avoid_: schedule, calendar
 
 **Catch-up**:
@@ -59,8 +59,15 @@ _Avoid_: workout, training
 **Session type**:
 Strength, Run, HYROX, Easy run, Compromised run test or Race simulation.
 
+**HYROX session**:
+The Week's one Session of type HYROX: 8 rounds, each a run at Race run pace then a Station, through all eight Stations in race order with no rest (ADR-0012). Weeks 1–4 split the Stations over two, HYROX A and HYROX B.
+_Avoid_: HYROX day, circuit
+
+**Stations week**, **Runs week**:
+The two forms the HYROX session alternates between in Build late, since an hour cannot hold long Stations and long runs: a Stations week has the Phase's Station volume with 400 m runs, a Runs week 800 m runs with every Station at half race volume.
+
 **Session cap**:
-45 minutes, the most any Session may take, Set up excluded. Only a Race simulation is exempt.
+The most a Session may take, Set up excluded: 60 minutes for a HYROX session, 45 for any other. Only a Race simulation is exempt.
 _Avoid_: time limit, budget
 
 **Hard session**:
@@ -70,7 +77,7 @@ Any Session type other than Easy run; two Hard sessions should not fall on conse
 The one Session in a Week the Coach marks as the Week's priority (a Compromised run test, a Race simulation, or the Week's designated HYROX or Run). It keeps its place in the Bucket. Not done by Sunday, it is a Late session like any other.
 
 **Optional session**:
-An Easy run in a Bucket; it is never a Late session and missing it is not a miss. A Week holds one, or two once the Coach offers a second.
+An Easy run in a Bucket; it is never a Late session and missing it is not a miss. A Week holds two from Week 5 to Week 21, the long one and a second of 25–30 minutes; one before that and in the Taper.
 
 **Session status**:
 Planned, Done, Partial, Skipped or Swapped.
@@ -127,7 +134,7 @@ Four rounds of a 1 km run at full effort followed by one Station at Race load an
 _Avoid_: benchmark, TT, time trial
 
 **Fade**:
-How much slower the last run of a Session is than its first, as seconds per km, however many rounds it has (run 1 against run 6 in a 6-round HYROX session). Shown for HYROX sessions, Compromised run tests and Race simulations.
+How much slower the last run of a Session is than its first, as seconds per km, however many rounds it has (run 1 against run 8 in an 8-round HYROX session). Shown for HYROX sessions, Compromised run tests and Race simulations.
 _Avoid_: drop-off, slowdown
 
 **Race run pace**:
@@ -181,7 +188,7 @@ The time the Coach asks the athlete to beat for a Station at its prescribed Stat
 _Avoid_: goal time, split goal
 
 **Race simulation**:
-A 60–85 minute Session of race-distance runs and Stations at Race load, done in place of a normal HYROX session and exempt from the Session cap.
+A 65–85 minute Session of race-distance runs and Stations at Race load, done in place of that Week's HYROX session and exempt from the Session cap.
 
 **Projected finish**:
 The solo finish time the Coach estimates from the Station bests at full Station volume, eight runs at Race run pace and a fixed transition allowance; shown with the Doubles share beside it.
