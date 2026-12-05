@@ -24,8 +24,8 @@ const SCENARIO = {
   desktop: {
     week: 6,
     before: weekDone(5, ['hyrox', 'run', 'strength'], '2026-12-07'),
-    rows: [/^Strength/, /^Run.*Next$/, /^HYROX/, /^Easy run.*Optional$/, /^Second Easy run.*Optional$/],
-    run: 1,
+    rows: [/^Strength/, /^Easy run.*Optional$/, /^Run.*Next$/, /^Second Easy run.*Optional$/, /^HYROX/],
+    run: 2,
     // Two Sessions left and five days for them: the Coach has room to suggest a rest after today's Run.
     after: /^Rest suggested\./,
     left: '2 Sessions left · 5 days',

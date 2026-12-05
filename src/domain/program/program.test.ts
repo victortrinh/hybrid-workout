@@ -129,17 +129,18 @@ describe('Program invariants', () => {
     }
   })
 
-  it('holds three required Sessions from Week 5: Strength, the Run, then one HYROX, and the Easy runs after', () => {
+  it('holds three required Sessions from Week 5, an Easy run between each: Strength, Easy run, the Run, second Easy run, HYROX', () => {
     for (const week of weeks.filter((w) => w.number >= 5 && !w.race)) {
-      const lanes = week.sessions.map((s) => SESSION_TYPES[s.type].lane)
       const run = week.compromisedRunTest ? 'test' : 'run'
-      // Two Easy runs every Week; the Taper cuts volume and keeps one.
-      const easy = week.number <= 21 ? ['easy', 'easy'] : ['easy']
-      expect({ week: week.number, lanes }).toEqual({ week: week.number, lanes: ['strength', run, 'hyrox', ...easy] })
-      expect(week.sessions.map((s) => s.optional)).toEqual([false, false, false, ...easy.map(() => true)])
-      expect(week.sessions[2].id).toBe(week.raceSimulation ? 'race-simulation' : 'hyrox')
+      // Two Easy runs every Week; the Taper cuts volume and keeps the one before HYROX.
+      const ids = week.number <= 21 ? ['strength', 'easy', run, 'easy-2', 'hyrox'] : ['strength', run, 'easy', 'hyrox']
+      const lane = (id: string) => (id === 'easy-2' ? 'easy' : id)
+      expect({ week: week.number, lanes: week.sessions.map((s) => SESSION_TYPES[s.type].lane) }).toEqual({ week: week.number, lanes: ids.map(lane) })
+      expect(week.sessions.map((s) => s.optional)).toEqual(ids.map((id) => id.startsWith('easy')))
+      const last = week.sessions.at(-1)!
+      expect(last.id).toBe(week.raceSimulation ? 'race-simulation' : 'hyrox')
       // One HYROX, so it needs no name of its own.
-      expect(week.sessions[2].name).toBeUndefined()
+      expect(last.name).toBeUndefined()
     }
   })
 
@@ -155,7 +156,7 @@ describe('Program invariants', () => {
   it('offers a second Easy run of 25 to 30 minutes in every Week from 5 to 21, never Key', () => {
     const seconds = weeks.filter((w) => w.sessions.some((s) => s.id === 'easy-2'))
     expect(seconds.map((w) => w.number)).toEqual(Array.from({ length: 17 }, (_, i) => i + 5))
-    for (const s of seconds.map((w) => w.sessions.at(-1)!)) {
+    for (const s of seconds.map((w) => w.sessions[3])) {
       expect(s).toMatchObject({ id: 'easy-2', type: 'easy', optional: true, key: false, headline: '25–30′' })
       expect(s.minutes).toBeGreaterThanOrEqual(25)
       expect(s.minutes).toBeLessThanOrEqual(30)
@@ -229,10 +230,10 @@ describe('the plan’s marked Weeks', () => {
 
   it('tapers in Weeks 22 and 23 with every Session type kept and each shorter, then races in Week 24', () => {
     for (const n of [22, 23]) {
-      expect(byNumber(n).sessions.map((s) => s.type)).toEqual(['strength', 'run', 'hyrox', 'easy'])
+      expect(byNumber(n).sessions.map((s) => s.type)).toEqual(['strength', 'run', 'easy', 'hyrox'])
     }
-    expect(byNumber(22).sessions.map((s) => s.minutes)).toEqual([30, 30, 35, 30])
-    expect(byNumber(23).sessions.map((s) => s.minutes)).toEqual([20, 25, 25, 20])
+    expect(byNumber(22).sessions.map((s) => s.minutes)).toEqual([30, 30, 30, 35])
+    expect(byNumber(23).sessions.map((s) => s.minutes)).toEqual([20, 25, 20, 25])
     expect(rounds(session(22, 'hyrox'))).toEqual([
       'run 400 → skierg 500',
       'run 400 → sled-push 25',

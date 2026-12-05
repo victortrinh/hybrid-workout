@@ -120,6 +120,8 @@ test('taps past a rest the spacing rules only suggest, for today', async ({ page
       ...weekDone(2, WEEK_2, '2026-11-16'),
       { week: 3, sessionId: 'hyrox-a', date: '2026-11-23', status: 'done' },
       { week: 3, sessionId: 'strength', date: '2026-11-25', status: 'done' },
+      // The Easy run is done, so the day between has none to offer.
+      { week: 3, sessionId: 'easy', date: '2026-11-24', status: 'done' },
     ]),
   )
   await page.clock.setFixedTime(new Date('2026-11-26T12:00:00-05:00'))
@@ -150,6 +152,8 @@ test('suggests resting the Run the day after Strength, and taps past it', async 
       { week: 3, sessionId: 'hyrox-a', date: '2026-11-23', status: 'done' },
       { week: 3, sessionId: 'hyrox-b', date: '2026-11-25', status: 'done' },
       { week: 3, sessionId: 'strength', date: '2026-11-28', status: 'done' },
+      // The Easy run is done, so the day between has none to offer.
+      { week: 3, sessionId: 'easy', date: '2026-11-24', status: 'done' },
     ]),
   )
   await page.clock.setFixedTime(new Date('2026-11-29T12:00:00-05:00'))
@@ -180,13 +184,13 @@ test('puts the Run the day after HYROX', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Run/)
 })
 
-test('from Week 5 a Week is Strength, the Run, one HYROX and two Optional Easy runs', async ({ page }) => {
+test('from Week 5 a Week is Strength, the Run and one HYROX, with an Optional Easy run between each', async ({ page }) => {
   const bucket = page.getByRole('list').filter({ hasText: 'Easy run' })
   // Monday of Week 7. Week 6 was not Done in full: the second Easy run is there all the same.
   await serveHistory(page, caughtUp(6))
   await page.clock.setFixedTime(new Date('2026-12-21T12:00:00-05:00'))
   await page.goto('/')
-  await expect(bucket.getByRole('listitem')).toHaveText([/^Strength/, /^Run/, /^HYROX/, /^Easy run.*Optional$/, /^Second Easy run.*Optional$/])
+  await expect(bucket.getByRole('listitem')).toHaveText([/^Strength/, /^Easy run.*Optional$/, /^Run/, /^Second Easy run.*Optional$/, /^HYROX/])
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Strength, /)
 })
 

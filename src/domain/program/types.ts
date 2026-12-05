@@ -42,7 +42,7 @@ export interface Week {
   race: boolean
   /** Things the Week asks for that aren't Sessions: rest days, kit, recovery. */
   notes?: string[]
-  /** The Bucket, in display order: Strength, Run, HYROX, then the Optional sessions (Weeks 1–4: Strength, HYROX B, Run, HYROX A). */
+  /** The Bucket, in display order: Strength, Easy run, Run, second Easy run, HYROX (Weeks 1–4: Strength, HYROX B, Run, HYROX A, Easy run). */
   sessions: Session[]
 }
 

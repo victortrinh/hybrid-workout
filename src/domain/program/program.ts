@@ -649,8 +649,8 @@ function easyRun(minutes: number, { note = 'Full sentences. No tempo, no hills.'
 const LONG_RUN = 'The long run. Full sentences. No tempo, no hills.'
 
 /**
- * The second Easy run, in every Week from Week 5 to Week 21 (ADR-0012).
- * Optional like the first. Not in the Taper, which cuts volume.
+ * The second Easy run, in every Week from Week 5 to Week 21 (ADR-0012),
+ * between the Run and HYROX. Optional like the first. Not in the Taper, which cuts volume.
  */
 const secondEasyRun: Session = {
   ...easyRun(25, { id: 'easy-2', note: 'A second easy run, for keeping up: 25 to 30 minutes. Full sentences.' }),
@@ -765,10 +765,12 @@ const week = (
 const splitBucket = (a: Session, b: Session, run: Session, lift: Session, easy: Session) => [lift, b, run, a, easy]
 
 /**
- * A Week from Week 5 in Bucket order: Strength, the Run, HYROX, then the two
- * Easy runs (ADR-0012). A Race simulation takes HYROX's place.
+ * A Week from Week 5 in Bucket order: the three required Sessions with an
+ * Easy run between each (ADR-0013): Strength, the long Easy run, the Run,
+ * the second Easy run, HYROX. The shorter Easy run is the one before HYROX,
+ * the Week's longest Session. A Race simulation takes HYROX's place.
  */
-const bucket = (hyroxSession: Session, run: Session, lift: Session, easy: Session) => [lift, run, hyroxSession, easy, secondEasyRun]
+const bucket = (hyroxSession: Session, run: Session, lift: Session, easy: Session) => [lift, easy, run, secondEasyRun, hyroxSession]
 
 const foundation: Week[] = [
   week(1, splitBucket(hyroxSplit('A'), hyroxSplit('B'), thresholdRun(3, 7, true), strength('build', { calibration: true }), easyRun(25))),
@@ -805,8 +807,8 @@ const raceSpecific: Week[] = [
 ]
 
 const taper: Week[] = [
-  week(22, [strengthTaper, taperThreshold, taperRounds(6, true), easyRun(30)]),
-  week(23, [strengthLight, taperPickups, taperRounds(4), easyRun(20, { note: 'Only if fresh.' })]),
+  week(22, [strengthTaper, taperThreshold, easyRun(30), taperRounds(6, true)]),
+  week(23, [strengthLight, taperPickups, easyRun(20, { note: 'Only if fresh.' }), taperRounds(4)]),
   week(
     24,
     [
