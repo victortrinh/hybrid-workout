@@ -444,7 +444,9 @@ interface UpNextInput {
  * 1. A Session the athlete picked today wins, as long as it is still open.
  * 2. A Session pinned to today (Race day) is Up next.
  * 3. The Optional session waits until nothing else is left to do before
- *    Sunday (Race week's shakeout only waits for nothing but the race).
+ *    Sunday (Race week's shakeout only waits for nothing but the race),
+ *    but for the day between: where rule 4 or 5 would suggest a rest the day
+ *    after a Hard session, an open Easy run is Up next instead (ADR-0013).
  * 4. Never the Run the day after Strength (or later the same day).
  * 5. No Hard session the day after another (or a second one the same day) when
  *    the Week has room to rest today and still fit the Hard sessions left.
@@ -493,11 +495,19 @@ function chooseAmong(
   const typesOn = (date: LocalDate) => trainedTypes(program, logs, date)
   const before = [...typesOn(yesterday), ...typesOn(today)]
 
-  const allowed = before.some(isLoad) ? pool.filter((e) => !isRun(e.session.type)) : pool
-  if (allowed.length === 0) return { upNext: null, rest: { kind: 'run-after-load', anyway: anyway(pool) } }
-
   const hardToday = typesOn(today).some(isHard)
   const hardYesterday = typesOn(yesterday).some(isHard)
+  // The day between two Hard sessions is the Easy run's, in place of a rest. Not once today is trained,
+  // and not in Race week, whose days are laid out around the race.
+  const between =
+    hardYesterday && typesOn(today).length === 0 && !open.some((e) => e.session.date)
+      ? available.find((e) => e.session.optional && !isHard(e.session.type))
+      : undefined
+
+  const allowed = before.some(isLoad) ? pool.filter((e) => !isRun(e.session.type)) : pool
+  if (allowed.length === 0) {
+    return between ? { upNext: between, rest: null } : { upNext: null, rest: { kind: 'run-after-load', anyway: anyway(pool) } }
+  }
   if (hardToday || hardYesterday) {
     const easy = allowed.filter((e) => !isHard(e.session.type))
     if (easy.length > 0) return { upNext: oldestWaiting(easy), rest: null }
@@ -505,6 +515,7 @@ function chooseAmong(
     const hardLeft = available.filter((e) => isHard(e.session.type)).length
     // Resting today leaves `daysLeft - 1` days from tomorrow; tomorrow can't be Hard after a Hard today.
     if (hardLeft <= mostHardSessions(daysLeft - 1, hardToday)) {
+      if (between) return { upNext: between, rest: null }
       return { upNext: null, rest: { kind: hardToday ? 'hard-today' : 'hard-yesterday', anyway: anyway(allowed) } }
     }
   }

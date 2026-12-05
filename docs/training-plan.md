@@ -1,6 +1,6 @@
 # Training plan — HYROX Doubles Men Open, trained solo
 
-Status: **approved 7 Nov 2026**; HYROX A and B reshaped 10 Nov 2026 ([ADR-0009](adr/0009-hyrox-race-pace-continuous-rounds.md)) and again 11 Nov 2026 ([ADR-0010](adr/0010-hyrox-six-rounds-run-first.md)); merged into one HYROX session a Week from Week 5 on 4 Dec 2026 ([ADR-0012](adr/0012-one-hyrox-session-three-required.md)). This file is the source the app's Program data is built from. Terms follow [CONTEXT.md](../CONTEXT.md); the evidence behind the structure is in [docs/research/hyrox-training-evidence.md](research/hyrox-training-evidence.md).
+Status: **approved 7 Nov 2026**; HYROX A and B reshaped 10 Nov 2026 ([ADR-0009](adr/0009-hyrox-race-pace-continuous-rounds.md)) and again 11 Nov 2026 ([ADR-0010](adr/0010-hyrox-six-rounds-run-first.md)); merged into one HYROX session a Week from Week 5 on 4 Dec 2026 ([ADR-0012](adr/0012-one-hyrox-session-three-required.md)); Easy runs between the Hard sessions from 5 Dec 2026 ([ADR-0013](adr/0013-easy-runs-between-hard-sessions.md)). This file is the source the app's Program data is built from. Terms follow [CONTEXT.md](../CONTEXT.md); the evidence behind the structure is in [docs/research/hyrox-training-evidence.md](research/hyrox-training-evidence.md).
 
 ## Goals
 
@@ -44,9 +44,9 @@ Every Station is preceded by a 1 km run: 8 km of running in total. Running is ab
 
 ## How a Week works
 
-- Each Week is a **Bucket**: Strength, Run, HYROX, plus two Optional Easy runs. Do them on any day, in any order, inside Monday–Sunday. The Bucket order is the order the Coach suggests when nothing else decides: Strength first on fresh legs, the Run two days clear of it, HYROX last on the freshest day with the weekend to recover, and the Easy runs between and after. (Weeks 1–4: Strength, HYROX B, Run, HYROX A and one Easy run.)
+- Each Week is a **Bucket**: Strength, Easy run, Run, second Easy run, HYROX. The Easy runs are Optional. Do them on any day, in any order, inside Monday–Sunday. The Bucket order is the order the Coach suggests when nothing else decides: Strength first on fresh legs, the Run two days clear of it, HYROX last with the weekend to recover, and an Easy run on each day between. (Weeks 1–4: Strength, HYROX B, Run, HYROX A and one Easy run.)
 - Every required Session fits its **Session cap**, Set up excluded: 60 minutes for HYROX, 45 for Strength and the Run. Only a Race simulation runs longer.
-- The Coach picks **Up next** each day: no two Hard sessions on consecutive days when avoidable; never Run the day after Strength; Strength at least 3 hours from any run, and first when they share a day. In Catch-up these are warnings, not blocks (ADR-0007).
+- The Coach picks **Up next** each day: the day after a Hard session is an Easy run's while one is open, a suggested rest once they are done; no two Hard sessions on consecutive days when avoidable; never Run the day after Strength; Strength at least 3 hours from any run, and first when they share a day. In Catch-up these are warnings, not blocks (ADR-0007).
 - A required Session not done by Sunday is **Late**, not missed: Up next comes from the oldest Week with a Late session until it is caught up. Each Session keeps its own Week's Prescription. The Optional sessions never wait. 7 or more days with no Done or Partial Session → the Coach suggests the rest of the Week Up next comes from a third lighter (never a Deload week or the Taper).
 - Holidays (Fri Dec 25, Fri Jan 1) need no special handling: the Bucket just gets done on other days.
 
