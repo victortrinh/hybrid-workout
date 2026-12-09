@@ -38,7 +38,7 @@ Every Station is preceded by a 1 km run: 8 km of running in total. Running is ab
 | Taper | 22–23 | Apr 5 – Apr 18 | Volume −40% then −60%; intensity and frequency kept |
 | Race week | 24 | Apr 19 – Apr 25 | Shakeout, rest, **race Thu Apr 22** |
 
-**Deload weeks:** 5, 10, 15, 20. Volume drops by about a third, Race load and paces stay, no Key session, Station targets off. Readiness can call for an extra one: three Readiness flags in a Week → the Coach suggests the rest of that Week a third lighter.
+**Deload weeks:** 5, 10, 15, 20. Volume drops by about a third, Race load and paces stay, no Key session. Readiness can call for an extra one: three Readiness flags in a Week → the Coach suggests the rest of that Week a third lighter.
 
 **Compromised run tests:** Weeks 2, 9, 14, 19. **Race simulations:** Weeks 16, 18, 21.
 
@@ -52,7 +52,7 @@ Every Station is preceded by a 1 km run: 8 km of running in total. Running is ab
 
 ## Progression
 
-- **Stations** are always at Race load. Progression is **Station volume** first (the table below), then time: each Station shows its **Station target**, the Station best at that volume, or the best less about 3% once the last two Sessions logged at that volume came in at RPE 7 or under. Row, sandbag lunges, burpee broad jumps and SkiErg reach race volume first: they separate finishers most, and sled pull and lunges punish slower athletes hardest (research note, §1).
+- **Stations** are always at Race load. Progression is **Station volume** (the table below); no Station has a time to beat, and a HYROX session's Stations are not timed (ADR-0013). Row, sandbag lunges, burpee broad jumps and SkiErg reach race volume first: they separate finishers most, and sled pull and lunges punish slower athletes hardest (research note, §1).
 - **Lifts** progress by load from RPE: all target reps at RPE ≤ 7 → +5 lb on squat and RDL, +5% on calves and carries (rounded to the nearest 5 lb, at least +5 lb) next time. RPE ≥ 9 or missed reps → hold. Two holds in a row → −5%, rounded to the nearest 5 lb. Smallest step 5 lb.
 - **Runs** progress by the Training paces, which come from the latest Compromised run test.
 - The volume-then-time progression at fixed load has no trial behind it (research note, §5); every Session's Training load is logged so the Program can be judged after Race day.
@@ -87,7 +87,7 @@ Warm-ups and cooldowns are included in the minutes. Set up is not: it is untimed
 | --- | --- | --- |
 | Warm-up | Easy jog | 5 |
 | Set up | Every Station the Session uses, at Race load. Set up once; they stay set up between rounds | ~5, not counted |
-| Rounds | 8 × (run @R, RPE 7–8 → Station at its Station volume), all eight Stations in race order, straight on with no rest. Each Station shows its Station target | calculated |
+| Rounds | 8 × (run @R, RPE 7–8 → Station at its Station volume), all eight Stations in race order, straight on with no rest. Listed on one stopwatch, Start to Stop | calculated |
 | Cooldown | Walk, relaxed breathing; no extra finisher | 4 |
 
 The minutes are calculated, not set: warm-up and cooldown, each run's meters at the athlete's Race run pace, and each Station's Station estimate (its Station best at that volume, else a best at another volume scaled by share, else a default from typical Men's Open splits), rounded to the nearest 5. Set up is left out. They move with each Compromised run test and each new Station best; the 60-minute Session cap is a ceiling, not a target, and the warm-up and cooldown give way first if a Session would not fit. Before any test or log, at @R 5:15/km and the defaults:
@@ -101,8 +101,8 @@ The minutes are calculated, not set: warm-up and cooldown, each run's meters at 
 - The run comes **before** the Station, as in the race and the Compromised run test, so the Session ends on a Station. Every run is at Race run pace (@R), RPE 7–8, and every run after the first is a Compromised run.
 - **Continuous**: each round follows the last with no prescribed rest. The athlete recovers by easing a run; that run is logged as it was run, and counts like any other.
 - Log each run's split; the Coach shows the Fade from the first run to the last (run 1 against run 8).
-- Deload weeks are 6 rounds with 400 m runs, Race load kept, no Station targets. Two Stations are left out: the row and the farmers carry until the logs say otherwise, then the two the athlete did best last time.
-- Technique before speed in Foundation; the Station targets start counting once a Station has two logs at its volume.
+- Deload weeks are 6 rounds with 400 m runs, Race load kept. Two Stations are left out: the row and the farmers carry until the logs say otherwise, then the two the athlete did best last time.
+- Technique before speed, in Foundation above all.
 - Weeks 1–4, as trained: **HYROX A** (sled push, sled pull, farmers carry, sandbag lunges) and **HYROX B** (SkiErg, burpee broad jumps, row, wall balls), each 6 rounds of 400 m and a Station, the last two Stations again.
 
 ### Run (~45 min)
@@ -208,7 +208,7 @@ Week 21 is the last loading Week and its simulation is the only hard HYROX day i
 
 ### Taper (weeks 22–23)
 
-Two Weeks, volume cut about 40% then about 60%, intensity and frequency unchanged: all three required Sessions stay, each shorter (research note, §4). Station targets off; Race load kept.
+Two Weeks, volume cut about 40% then about 60%, intensity and frequency unchanged: all three required Sessions stay, each shorter (research note, §4). Race load kept.
 
 | Session | Week 22 (Apr 5) | Week 23 (Apr 12) |
 | --- | --- | --- |
@@ -240,6 +240,6 @@ Projected finish = sum of the eight Station bests at full Station volume + 8 × 
 
 1. RPE 7 ≈ 3 reps in reserve; RPE 8 ≈ 2.
 2. Pain ≥ 3 or rising the next morning → no burpee broad jumps or sled push that day (row or SkiErg instead), interval reps −30%. Pain ≥ 5 → easy/low-impact Session or rest.
-3. Station targets are to beat, not to chase at the cost of form; technique before speed.
+3. Technique before speed on every Station; none is raced against a time outside a Race simulation or a Compromised run test.
 4. Threshold reps are never raced.
 5. Finish every Hard session fresh enough for the next one.

@@ -131,11 +131,8 @@ export type Prescription =
       /** A ceiling rather than a target: Deload sets stay at or under it. */
       rpeCap?: number
     }
-  /**
-   * One Station at its Station volume, always at Race load. `target` is its
-   * Station target in seconds, which the Coach adds from the Station logs.
-   */
-  | { kind: 'station'; station: StationId; meters?: number; reps?: number; target?: number }
+  /** One Station at its Station volume, always at Race load. */
+  | { kind: 'station'; station: StationId; meters?: number; reps?: number }
   /** A warm-up drill, counted rather than timed: "A-skips 2 × 20 m", "Leg swings 10 / leg". */
   | { kind: 'drill'; sets: number; reps?: number; meters?: number; perLeg?: boolean }
   /** Sprints on a bike or a sled, as many as the Exercise they replace. */

@@ -1,10 +1,9 @@
 /**
- * What the Station logs say: each Station's Station best and Station target,
+ * What the Station logs say: each Station's Station best and Station estimate,
  * and which Station a Deload HYROX session drops. The Fade is paces.ts's.
  *
- * Pure like the Coach (ADR-0002). Progression is Station volume first, then
- * time: the Station target asks for the Station best again, or about 3% under
- * it once the last two logs at that volume felt easy enough.
+ * Pure like the Coach (ADR-0002). No Station has a time to beat: a HYROX
+ * session's Stations aren't timed (ADR-0013).
  */
 import { trained, type SessionLog, type StationLog } from './log'
 import { stationPounds } from './program/describe'
@@ -17,18 +16,9 @@ import {
   type StationVolume,
 } from './program/hyroxMinutes'
 import { stations } from './program/program'
-import type { Block, Program, Session, StationId, Week } from './program/types'
+import type { Block, Session, StationId, Week } from './program/types'
 
 export type { StationVolume }
-
-/** The Station target once the last two logs at a volume were RPE 7 or under: the best less this share. */
-export const TARGET_SHARE = 0.97
-
-/** The RPE at or under which a log counts as easy enough to ask for more. */
-export const EASY_ENOUGH_RPE = 7
-
-/** Logs at a volume before the Station gets a Station target. */
-const LOGS_FOR_TARGET = 2
 
 /** A Station's line done at Race load: a lighter load is another Station. Stations with nothing to load always are. */
 const atRaceLoad = (line: StationLog, id: StationId) => {
@@ -125,52 +115,14 @@ export function hyroxMinutes(week: Week, logs: readonly SessionLog[], paces: Tra
 }
 
 /**
- * The time to beat at this Station volume: the Station best, or the best
- * less 3% to the second once the last two logs at it came in at RPE 7 or
- * under. None until two logs at the volume. Deloads and the Taper are the
- * Coach's to leave out (`stationRules`).
+ * The Station rule applied to a Week as the Coach prescribes it: a Deload
+ * HYROX session drops the Station done best last time. Only the Weeks before
+ * count, so a Session's own log never moves what it was asked to do.
  */
-export function stationTarget(logs: readonly SessionLog[], id: StationId, volume: StationVolume): number | null {
-  const timed = timedLines(logs, id, volume)
-  if (timed.length < LOGS_FOR_TARGET) return null
-  const best = Math.min(...timed.map(({ line }) => line.seconds!))
-  const easy = timed.slice(-LOGS_FOR_TARGET).every(({ log }) => log.rpe !== null && log.rpe <= EASY_ENOUGH_RPE)
-  return easy ? Math.round(best * TARGET_SHARE) : best
-}
-
-/**
- * The Station rules applied to a Week as the Coach prescribes it: a
- * Deload HYROX session drops the Station done best last time, and every
- * HYROX Station gets its Station target, except in a Deload week or the
- * Taper. Only the Weeks before count, so a Session's own log never moves
- * what it was asked to beat.
- */
-export function stationRules(program: Program, week: Week, logs: readonly SessionLog[]): Week {
+export function stationRules(week: Week, logs: readonly SessionLog[]): Week {
   const before = logs.filter((l) => l.week < week.number)
-  const taper = program.phases.some((p) => p.id === 'taper' && week.number >= p.firstWeek && week.number <= p.lastWeek)
-  const targetsOff = week.deload || taper
-  const sessions = week.sessions.map((session) => {
-    if (session.type !== 'hyrox') return session
-    const dropped = dropBestLastTime(session, before)
-    return targetsOff ? dropped : withTargets(dropped, before)
-  })
+  const sessions = week.sessions.map((session) => (session.type === 'hyrox' ? dropBestLastTime(session, before) : session))
   return sessions.every((s, i) => s === week.sessions[i]) ? week : { ...week, sessions }
-}
-
-/** Every Station of the Session with its Station target, where it has one. */
-function withTargets(session: Session, logs: readonly SessionLog[]): Session {
-  const blocks = session.blocks.map((block) => {
-    if (block.setup) return block
-    const exercises = block.exercises.map((exercise) => {
-      const rx = exercise.prescription
-      if (rx.kind !== 'station') return exercise
-      const target = stationTarget(logs, rx.station, rx)
-      return target === null ? exercise : { ...exercise, prescription: { ...rx, target } }
-    })
-    return exercises.some((e, i) => e !== block.exercises[i]) ? { ...block, exercises } : block
-  })
-  // Untouched, it stays the very Session the Program holds.
-  return blocks.some((b, i) => b !== session.blocks[i]) ? { ...session, blocks } : session
 }
 
 const roundStation = (block: Block): StationId | null => {

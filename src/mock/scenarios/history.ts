@@ -215,7 +215,8 @@ function build(
       block: i,
       seconds: b.kind === 'round' && options.splitSeconds === undefined ? roundSeconds(i) : seconds(b),
     }))
-    const live = { ...startRun({ week, session, date, environment }, 0), splits, legs }
+    // Histories keep every split: a HYROX session's too, as they were logged while each leg was timed.
+    const live = { ...startRun({ week, session, date, environment }, 0), blocks, splits, legs }
     const finish = session.id === RACE_SESSION_ID && !partial ? (options.resultSeconds ?? null) : null
     return { ...done, environment, stations: stationLogs(live), resultSeconds: finish }
   }

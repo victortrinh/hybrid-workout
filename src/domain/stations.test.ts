@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, localDate } from './calendar'
+import { localDate } from './calendar'
 import { coach, findWeek, prescribedWeek } from './coach'
-import { liveBlocks } from './live'
 import type { SessionLog, StationLog } from './log'
 import { stationPounds } from './program/describe'
 import { program, stations } from './program/program'
 import type { Session, StationId, Week } from './program/types'
 import { trainingPaces } from './paces'
 import { DEFAULT_RACE_RUN } from './program/hyroxMinutes'
-import { hyroxMinutes, stationBest, stationEstimate, stationRules, stationTarget } from './stations'
+import { hyroxMinutes, stationBest, stationEstimate, stationRules } from './stations'
 
 let n = 0
 const log = (week: number, sessionId: string, date: string, rpe: number | null, lines: StationLog[]): SessionLog => ({
@@ -79,62 +78,9 @@ describe('Station best', () => {
   })
 })
 
-describe('Station target', () => {
-  it('shows none until the Station has two logs at its volume', () => {
-    const one = [log(1, 'hyrox-b', '2026-11-10', 6, [at('skierg', 60, SKI)])]
-    expect(stationTarget(one, 'skierg', SKI)).toBeNull()
-    expect(stationTarget([...one, log(2, 'hyrox-b', '2026-11-17', 8, [at('skierg', 62, SKI)])], 'skierg', SKI)).toBe(60)
-  })
-
-  it('is the Station best less 3% once the last two logs at that volume came in at RPE 7 or under', () => {
-    const logs = [
-      log(1, 'hyrox-b', '2026-11-10', 9, [at('skierg', 60, SKI)]),
-      log(2, 'hyrox-b', '2026-11-17', 7, [at('skierg', 62, SKI)]),
-      log(3, 'hyrox-b', '2026-11-24', 6, [at('skierg', 61, SKI)]),
-    ]
-    // 60 × 0.97 = 58.2, to the second.
-    expect(stationTarget(logs, 'skierg', SKI)).toBe(58)
-  })
-
-  it('counts Sessions, not rounds: two rounds of a Station in one easy Session are one log', () => {
-    const twice = (week: number, date: string, rpe: number, first: number, second: number) =>
-      log(week, 'hyrox-b', date, rpe, [
-        { ...at('row', first, ROW), round: 3 },
-        { ...at('row', second, ROW), round: 5 },
-      ])
-    const ROW = { meters: 250 }
-    const one = [twice(1, '2026-11-10', 6, 62, 60)]
-    expect(stationTarget(one, 'row', ROW)).toBeNull()
-    // The Station best can come from any round.
-    expect(stationBest(one, 'row', ROW)).toBe(60)
-    // A harder Session before an easy one: the last two Sessions weren't both RPE 7 or under.
-    const hardThenEasy = [twice(1, '2026-11-10', 9, 62, 60), twice(2, '2026-11-17', 6, 63, 61)]
-    expect(stationTarget(hardThenEasy, 'row', ROW)).toBe(60)
-    const easyTwice = [twice(1, '2026-11-10', 7, 62, 60), twice(2, '2026-11-17', 6, 63, 61)]
-    expect(stationTarget(easyTwice, 'row', ROW)).toBe(58)
-  })
-
-  it('stays the Station best when either of the last two was harder than RPE 7', () => {
-    const logs = [
-      log(1, 'hyrox-b', '2026-11-10', 6, [at('skierg', 60, SKI)]),
-      log(2, 'hyrox-b', '2026-11-17', 6, [at('skierg', 62, SKI)]),
-      log(3, 'hyrox-b', '2026-11-24', 8, [at('skierg', 61, SKI)]),
-    ]
-    expect(stationTarget(logs, 'skierg', SKI)).toBe(60)
-  })
-})
-
 /** The Week as the Coach prescribes it, given these logs. */
-const week = (number: number, logs: SessionLog[]): Week => stationRules(program, findWeek(program, number)!, logs)
+const week = (number: number, logs: SessionLog[]): Week => stationRules(findWeek(program, number)!, logs)
 const session = (w: Week, id: string): Session => w.sessions.find((s) => s.id === id)!
-const targets = (s: Session) =>
-  s.blocks
-    .filter((b) => !b.setup)
-    .flatMap((b) =>
-      b.exercises.flatMap((e) =>
-        e.prescription.kind === 'station' ? [[e.prescription.station, e.prescription.target ?? null]] : [],
-      ),
-    )
 const roundStations = (s: Session) =>
   s.blocks
     .filter((b) => b.main)
@@ -150,33 +96,6 @@ const hyroxB = (w: number, date: string, rpe: number, seconds: Partial<Record<St
     at('row', seconds.row ?? 55, { meters: 250 }),
     at('wall-balls', seconds['wall-balls'] ?? 70, { reps: 25 }),
   ])
-
-describe('Station targets in the Prescription', () => {
-  it('give every HYROX round its Station target once the Station has two logs at its volume', () => {
-    const logs = [hyroxB(1, '2026-11-11', 8, { skierg: 61 }), hyroxB(2, '2026-11-18', 8, { skierg: 59 })]
-    const once = [
-      ['skierg', 59],
-      ['burpee-broad-jumps', 50],
-      ['row', 55],
-      ['wall-balls', 70],
-    ]
-    // The row and the wall balls come up twice, each time with its target.
-    expect(targets(session(week(3, logs), 'hyrox-b'))).toEqual([...once, ...once.slice(2)])
-    expect(targets(session(week(3, logs), 'hyrox-a')).every(([, t]) => t === null)).toBe(true)
-  })
-
-  it('count only the Weeks before: a Session’s own log doesn’t move its target', () => {
-    const logs = [hyroxB(1, '2026-11-11', 8, {}), hyroxB(2, '2026-11-18', 8, { skierg: 50 })]
-    expect(targets(session(week(2, logs), 'hyrox-b')).every(([, t]) => t === null)).toBe(true)
-  })
-
-  it('show none in a Deload week or the Taper', () => {
-    const logs = [1, 2, 3, 4].map((w) => hyroxB(w, addDays(localDate('2026-11-10'), 7 * (w - 1)), 6, {}))
-    expect(targets(session(week(5, logs), 'hyrox')).every(([, t]) => t === null)).toBe(true)
-    const late = [22, 23].map((w) => week(w, logs))
-    expect(late.flatMap((w) => w.sessions.flatMap(targets)).every(([, t]) => t === null)).toBe(true)
-  })
-})
 
 describe('A Deload HYROX session', () => {
   const SIX = ['skierg', 'sled-push', 'sled-pull', 'burpee-broad-jumps', 'sandbag-lunges', 'wall-balls']
@@ -237,19 +156,6 @@ describe('A Deload HYROX session', () => {
     const s = session(week(5, [hyroxA(3, '2026-11-25', 40), hyroxA(4, '2026-12-02', 45)]), 'hyrox')
     expect(roundStations(s)).toEqual(['skierg', 'burpee-broad-jumps', 'row', 'farmers-carry', 'sandbag-lunges', 'wall-balls'])
     expect(setUp(s).exercises.map((e) => e.name)).toEqual(['Farmers carry', 'Sandbag lunges', 'Wall balls'])
-  })
-})
-
-describe('the Coach’s Prescription', () => {
-  it('carries each Station target to the Week as it will be trained and to the Live round clock', () => {
-    const logs = [hyroxB(1, '2026-11-11', 6, { row: 56 }), hyroxB(2, '2026-11-18', 7, { row: 54 })]
-    const b = prescribedWeek(program, 3, logs, [])!.sessions.find((s) => s.id === 'hyrox-b')!
-    const row = liveBlocks(b)
-      .flatMap((block) => (block.kind === 'round' ? block.stations : []))
-      .find((s) => s.station === 'row')!
-    // Both logs at RPE 7 or under: 54 × 0.97 = 52.38.
-    expect(row.target).toBe(52)
-    expect(liveBlocks(b).filter((block) => block.kind === 'round')).toHaveLength(6)
   })
 })
 

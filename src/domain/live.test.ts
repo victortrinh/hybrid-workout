@@ -5,7 +5,6 @@ import { equip } from './equipment'
 import {
   clockTarget,
   clockedSeconds,
-  stationVerdicts,
   advance,
   answer,
   blockElapsed,
@@ -220,6 +219,14 @@ const tap = (run: LiveRun, now: number) => resume(nextBlock(run, now), now)
 /** The run to a distance on its 5 km at minute 12: the jog ran its 10, the strides were Done at 12, Start at once. */
 const onDistance = (run: LiveRun) => tap(advance(run, at(10)), at(12))
 /** A HYROX session on round 1 at minute 7: the jog ran its 5, Set up Done at 7, Start at once. */
+/**
+ * A HYROX session as it ran before its rounds were listed on one stopwatch: a
+ * Block per round, a tap at the end of each leg. One stored mid-session still runs this way.
+ */
+const timedHyrox = (week: number, id = 'hyrox-a', date = '2026-11-11'): LiveRun => {
+  const run = startRun({ week, session: session(week, id), date: localDate(date), environment: 'indoor' }, T0)
+  return { ...run, blocks: liveBlocks(session(week, id)) }
+}
 const onRound1 = (run: LiveRun) => tap(advance(run, at(5)), at(7))
 /** A HYROX round, a tap at the end of each leg; the last one ends the round and Starts the next on Ready. */
 const legs = (run: LiveRun, ...taps: number[]) =>
@@ -724,7 +731,7 @@ describe('the Ready screen', () => {
   })
 
   it('holds before each HYROX round, and only before the first run of a Race simulation', () => {
-    let hyrox = startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0)
+    let hyrox = timedHyrox(1)
     hyrox = nextBlock(advance(hyrox, at(5)), at(7))
     expect(hyrox).toMatchObject({ block: 2, ready: true })
     hyrox = nextBlock(nextBlock(resume(hyrox, at(8)), at(11)), at(14))
@@ -1128,8 +1135,7 @@ describe('parseLiveRun', () => {
 })
 
 describe('HYROX', () => {
-  const hyroxRun = (week: number, id = 'hyrox-a', date = '2026-11-11') =>
-    startRun({ week, session: session(week, id), date: localDate(date), environment: 'indoor' }, T0)
+  const hyroxRun = timedHyrox
   const rounds = (week: number, id: string) => liveBlocks(session(week, id)).filter((b) => b.kind === 'round')
   /** Each round as its run, then its Station: "400 m → sled-push 25 m". */
   const layout = (week: number, id: string) =>
@@ -1339,45 +1345,26 @@ describe('HYROX', () => {
   })
 })
 
-describe('racing the clock on a leg', () => {
-  /** Week 1's HYROX A on round 1, its sled push given a Station target of 1:15. */
-  const withTarget = (): LiveRun => {
-    const run = startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0)
-    const first = run.blocks.findIndex((b) => b.kind === 'round')
-    const blocks = run.blocks.map((b, i) => (i === first ? { ...b, stations: b.stations.map((s) => ({ ...s, target: 75 })) } : b))
-    return onRound1({ ...run, blocks })
-  }
-
-  it('races the run against its distance at Race run pace, then the Station against its Station target', () => {
-    const run = withTarget()
+describe('racing the clock on a run', () => {
+  it('races a run against its distance at its pace, never a Station', () => {
+    const run = onRound1(timedHyrox(1))
     // 400 m at Race run pace, 5:07/km: 122.8 s.
-    expect(clockTarget(run, indoor)).toEqual({ seconds: 123, kind: 'run' })
-    expect(clockTarget(nextBlock(run, at(9)), indoor)).toEqual({ seconds: 75, kind: 'station' })
+    expect(clockTarget(run, indoor)).toEqual({ seconds: 123 })
+    // On to the sled push: a Station has no time to beat.
+    expect(clockTarget(nextBlock(run, at(9)), indoor)).toBeNull()
   })
 
-  it('races nothing on a run by RPE, a Station with no target, or a Block on a countdown', () => {
-    const run = withTarget()
+  it('races nothing on a run by RPE, or a Block on a countdown', () => {
+    const run = onRound1(timedHyrox(1))
     expect(clockTarget(run, { ...indoor, paces: null })).toBeNull()
-    // Round 2's sled pull has no Station target yet.
-    const round2 = legs(run, 9, 10)
-    expect(clockTarget(nextBlock(round2, at(12)), indoor)).toBeNull()
     // The warm-up counts down.
     expect(clockTarget({ ...run, block: 0 }, indoor)).toBeNull()
   })
 
-  it('keeps each Station timed against a target, and the seconds clocked', () => {
-    const run = withTarget()
-    expect(stationVerdicts(run)).toEqual([])
+  it('adds up the seconds clocked', () => {
+    const run = onRound1(timedHyrox(1))
     expect(clockedSeconds(run)).toBeNull()
-    const first = run.block
-    // The run took 2 min, the sled push 1:10: five under its 1:15.
-    const done = legs(run, 9, 9 + 70 / 60)
-    expect(stationVerdicts(done)).toEqual([{ block: first, station: 'sled-push', seconds: 70, target: 75 }])
-    expect(clockedSeconds(done)).toBe(190)
-    // Round 2 has no target: nothing to judge, but its time counts.
-    const two = legs(done, 12, 13)
-    expect(stationVerdicts(two)).toHaveLength(1)
-    expect(clockedSeconds(two)).toBeGreaterThan(190)
+    expect(clockedSeconds(legs(run, 9, 9 + 70 / 60))).toBe(190)
   })
 })
 
@@ -1431,7 +1418,7 @@ describe('split warm-ups and the HYROX Set up', () => {
     expect(setUp.detail).toEqual(['Nothing else to load.'])
   })
 
-  const hyrox = () => startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0)
+  const hyrox = () => timedHyrox(1)
   /** On Set up, straight after the warm-up. */
   const onSetUp = () => advance(hyrox(), at(5))
 
@@ -1566,22 +1553,80 @@ describe('the Compromised run test', () => {
   })
 })
 
+describe('HYROX, listed', () => {
+  const listed = (week: number, id: string, date: string) =>
+    startRun({ week, session: session(week, id), date: localDate(date), environment: 'indoor' }, T0)
+
+  it('runs the rounds as one Block: every run and Station listed, in order', () => {
+    const run = listed(11, 'hyrox', '2027-01-20')
+    expect(run.blocks.map((b) => [b.name, b.kind])).toEqual([
+      ['Warm-up', 'warm-up'],
+      ['Set up', 'setup'],
+      ['8 rounds', 'rounds'],
+      ['Cooldown', 'cooldown'],
+    ])
+    const [rounds] = run.blocks.filter((b) => b.kind === 'rounds')
+    expect(rounds).toMatchObject({ seconds: null, round: null, work: true, stations: [], effort: { pace: 'race-run', rpe: [7, 8] } })
+    expect(rounds.rounds.map((r) => [r.round, r.meters, r.stations[0].station])).toEqual(
+      liveBlocks(session(11, 'hyrox')).filter((b) => b.kind === 'round').map((b) => [b.round, b.meters, b.stations[0].station]),
+    )
+    expect(rounds.rounds).toHaveLength(8)
+    expect(rounds.rounds.every((r) => r.runFirst)).toBe(true)
+  })
+
+  it('holds on Ready, then one stopwatch from Start to Stop: nothing asked, nothing raced', () => {
+    let run = nextBlock(advance(listed(11, 'hyrox', '2027-01-20'), at(5)), at(7))
+    expect(run).toMatchObject({ block: 2, ready: true })
+    run = resume(run, at(8))
+    expect(currentLeg(run)).toBeNull()
+    expect(clockTarget(run, { paces: null, environment: "indoor", unit: "kmh" })).toBeNull()
+    expect(blockElapsed(run, at(30))).toBe(22 * 60)
+    // Stop: on to the cooldown, with the rounds' time and no question.
+    run = nextBlock(run, at(58))
+    expect(run).toMatchObject({ block: 3, splits: [{ block: 2, seconds: 50 * 60 }], asks: [], legs: [], undo: null })
+    expect(clockedSeconds(run)).toBe(50 * 60)
+    run = advance(run, at(62))
+    expect(isOver(run)).toBe(true)
+    expect(liveStatusOf(run)).toBe('done')
+  })
+
+  it('logs the Session with no Station logs, and no console distance', () => {
+    let run = resume(nextBlock(advance(listed(11, 'hyrox', '2027-01-20'), at(5)), at(7)), at(8))
+    run = advance(nextBlock(run, at(58)), at(62))
+    const log = liveLog(run, at(62), { id: 'x', rpe: 8, distanceMeters: 3200, updatedAt: '' })
+    // 62 minutes on the clock, less a minute on Ready and two setting up.
+    expect(log).toMatchObject({ status: 'done', minutes: 59, stations: [], intervals: [], distanceMeters: null })
+    expect(quickSplits(run)).toEqual([])
+  })
+
+  it('is Partial when it ends before Stop', () => {
+    const run = end(resume(nextBlock(advance(listed(11, 'hyrox', '2027-01-20'), at(5)), at(7)), at(8)), at(30))
+    expect(liveStatusOf(run)).toBe('partial')
+    expect(liveLog(run, at(30), { id: 'x', rpe: 8, distanceMeters: null, updatedAt: '' }).stations).toEqual([])
+  })
+
+  it('takes back one in progress', () => {
+    const run = resume(nextBlock(advance(listed(11, 'hyrox', '2027-01-20'), at(5)), at(7)), at(8))
+    expect(parseLiveRun(JSON.parse(JSON.stringify(run)))).toEqual(run)
+  })
+})
+
 describe('parseLiveRun for HYROX', () => {
   it('takes back a HYROX session in progress', () => {
-    const run = nextBlock(onRound1(startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0)), at(10))
+    const run = nextBlock(onRound1(timedHyrox(1)), at(10))
     expect(run.legs).toHaveLength(1)
     expect(parseLiveRun(JSON.parse(JSON.stringify(run)))).toEqual(run)
   })
 
   it('takes back one stored before rounds were timed leg by leg, on the round’s first leg', () => {
-    const { legs: _, ...old } = onRound1(startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0))
+    const { legs: _, ...old } = onRound1(timedHyrox(1))
     const parsed = parseLiveRun(JSON.parse(JSON.stringify(old)))!
     expect(parsed.legs).toEqual([])
     expect(currentLeg(parsed)).toBe(0)
   })
 
   it('takes back a round stored before rounds ran Station first as run first, as it was run', () => {
-    const run = onRound1(startRun({ week: 1, session: session(1, 'hyrox-a'), date: localDate('2026-11-11'), environment: 'indoor' }, T0))
+    const run = onRound1(timedHyrox(1))
     const blocks = run.blocks.map(({ runFirst: _, ...b }) => b)
     const parsed = parseLiveRun(JSON.parse(JSON.stringify({ ...run, blocks })))!
     expect(roundLegs(parsed.blocks[parsed.block])).toEqual(['run', 'sled-push'])
