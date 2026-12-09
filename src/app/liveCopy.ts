@@ -50,6 +50,8 @@ export function liveLine(block: LiveBlock, run: LiveRun): string {
       if (block.round === 1) return 'Tap Finished at the end of every leg. Technique before speed.'
       return last ? 'Last round. Same technique, tired legs.' : `Round ${block.round}. Smooth beats fast.`
     }
+    case 'rounds':
+      return 'Work down the list, straight on. Tap Stop after the last Station.'
     case 'station':
       return 'Race load. Smooth beats fast. Tap Finished when it’s done.'
     case 'setup':
@@ -114,21 +116,6 @@ export const REST_OVER_LINE = 'Rest over. Under the bar.'
 export const SET_REST_OVER_LINE = 'Rest over. Next set.'
 export const ALL_SETS_LINE = 'Every set in. Finish when you’re ready.'
 
-/** "2 s under", "6 s over", "on target": a Station's time against its Station target. */
-export const underOver = (delta: number) => (delta === 0 ? 'on target' : `${Math.abs(delta)} s ${delta < 0 ? 'under' : 'over'}`)
-
-/** The Station just finished against its Station target, said once on the next Ready screen. */
-export function verdictLine(name: string, time: string, delta: number): string {
-  if (delta < 0) return `${name} in ${time}, ${-delta} s under the Station target. Keep that.`
-  if (delta > 0) return `${name} in ${time}, ${delta} s over the Station target. Smoother, not harder.`
-  return `${name} in ${time}: the Station target, to the second.`
-}
-
-/** "4 of 6 Stations under their Station target.": the finish sheet's count. */
-export function tallyLine(beat: number, judged: number): string {
-  if (judged === 1) return beat === 1 ? 'The one Station target: beaten.' : 'The one Station target: not today.'
-  return `${beat} of ${judged} Stations at or under their Station target.`
-}
 
 const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 const count = (n: number) => COUNT[n] ?? `${n}`

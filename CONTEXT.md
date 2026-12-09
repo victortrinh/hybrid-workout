@@ -60,7 +60,7 @@ _Avoid_: workout, training
 Strength, Run, HYROX, Easy run, Compromised run test or Race simulation.
 
 **HYROX session**:
-The Week's one Session of type HYROX: 8 rounds, each a run at Race run pace then a Station, through all eight Stations in race order with no rest (ADR-0012). Weeks 1–4 split the Stations over two, HYROX A and HYROX B.
+The Week's one Session of type HYROX: 8 rounds, each a run at Race run pace then a Station, through all eight Stations in race order with no rest (ADR-0012). Weeks 1–4 split the Stations over two, HYROX A and HYROX B. As a Live session its rounds are listed on one stopwatch, Start to Stop: no run or Station is timed, and it leaves no Station logs (ADR-0013).
 _Avoid_: HYROX day, circuit
 
 **Stations week**, **Runs week**:
@@ -99,7 +99,7 @@ The speeds of a Live session's by-feel reps and of its recovery jogs, asked once
 _Avoid_: rep feedback, actual speed
 
 **Station log**:
-One line of a HYROX session, Compromised run test or Race simulation log: a round's time, or a run or Station with the load, distance and split actually done.
+One line of a Compromised run test or Race simulation log: a run or Station with the load, distance and split actually done. A HYROX session logged before ADR-0013 has them too, with each round's time; one since has none.
 
 **Block**:
 A timed part of a Session, such as warm-up, rounds, intervals or cooldown.
@@ -119,7 +119,7 @@ The list of equipment available at the athlete's gym, which decides Substitution
 ## Targets
 
 **Prescription**:
-The concrete targets of a Session after adaptation: reps, durations, paces or speeds, loads, Station targets and RPE.
+The concrete targets of a Session after adaptation: reps, durations, paces or speeds, loads, Station volumes and RPE.
 _Avoid_: plan text, workout description
 
 **RPE**:
@@ -182,10 +182,6 @@ _Avoid_: PR, record
 **Station estimate**:
 How long a Station is expected to take at a Station volume: its Station best there; otherwise a best at another volume scaled by share; otherwise a fixed default from typical Men's Open splits. With Race run pace it gives a HYROX session's minutes.
 _Avoid_: predicted time
-
-**Station target**:
-The time the Coach asks the athlete to beat for a Station at its prescribed Station volume: the Station best, or the Station best less about 3% once the last two logs at that volume came in at RPE 7 or under.
-_Avoid_: goal time, split goal
 
 **Race simulation**:
 A 65–85 minute Session of race-distance runs and Stations at Race load, done in place of that Week's HYROX session and exempt from the Session cap.

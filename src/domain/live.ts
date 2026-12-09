@@ -1,9 +1,9 @@
 /**
  * A Live session of running: the resolved Prescription laid out as Blocks to
  * run one after the other, and the clock that walks through them. HYROX runs
- * on the same clock, a Block per round with a tap at the end of each leg; a
- * Race simulation, a Block per run and per Station. Either way every run and
- * every Station gets its split.
+ * on the same clock: its rounds are one Block, listed, on a stopwatch from
+ * Start to Stop, with no splits. A Race simulation or a Compromised run test
+ * is a Block per run and per Station, each with its split.
  *
  * Pure like the Coach: no timers, no storage. Every step takes `now` (epoch
  * milliseconds) from the caller. The state is timestamps rather than counters,
@@ -63,6 +63,17 @@ export type LiveBlockKind =
   | 'station'
   /** HYROX's Set up: every Station with a load, at it, on a stopwatch that's never active time. */
   | 'setup'
+  /** A HYROX session's rounds, all listed on one stopwatch from Start to Stop: no splits, nothing asked. */
+  | 'rounds'
+
+/** One round of a HYROX session as its list reads it: the run, then the Station. */
+export interface ListedRound {
+  round: number
+  /** The run's distance; null for a round with no run. */
+  meters: number | null
+  runFirst: boolean
+  stations: LiveStation[]
+}
 
 /** A Station as a round prescribes it, or as it was actually done once changed. */
 export interface LiveStation {
@@ -71,8 +82,6 @@ export interface LiveStation {
   reps: number | null
   /** Per implement, rounded to 5 lb; plates alone on a sled. Null where the Station has no load. */
   pounds: number | null
-  /** The Station target in seconds, where the Prescription has one: the time to beat. */
-  target?: number
 }
 
 export interface LiveBlock {
@@ -91,6 +100,8 @@ export interface LiveBlock {
   stations: LiveStation[]
   /** A round whose run comes before its Stations, as every round the Program writes does. */
   runFirst: boolean
+  /** Every round of a `rounds` Block, in order. Empty for everything else. */
+  rounds: ListedRound[]
   /** Null where the Block isn't a run at a target: drills, plyometrics. */
   effort: RunEffort | null
   /** What the Session is for: a rep, the 5 km, the Easy run. Cutting it short makes the log Partial. */
@@ -125,6 +136,7 @@ export function liveBlocks(session: Session): LiveBlock[] {
       round: null,
       stations: [] as LiveStation[],
       runFirst: false,
+      rounds: [] as ListedRound[],
       detail: [] as string[],
       checklist: [] as string[],
       rests: [] as (number | null)[],
@@ -268,6 +280,35 @@ export function liveBlocks(session: Session): LiveBlock[] {
 }
 
 /**
+ * A HYROX session as Start session runs it: its rounds as one Block, every
+ * run and Station listed, on a single stopwatch from Start to Stop. No leg is
+ * timed, so the Session logs no Station logs.
+ */
+export function listRounds(blocks: LiveBlock[]): LiveBlock[] {
+  const rounds = blocks.filter((b) => b.kind === 'round')
+  if (rounds.length === 0) return blocks
+  const listed: LiveBlock = {
+    ...rounds[0],
+    name: `${rounds.length} rounds`,
+    kind: 'rounds',
+    meters: null,
+    round: null,
+    stations: [],
+    runFirst: false,
+    rounds: rounds.map((b) => ({
+      round: b.round!,
+      meters: b.meters,
+      runFirst: b.runFirst,
+      stations: b.stations,
+    })),
+  }
+  return blocks.flatMap((b) => (b.kind !== 'round' ? [b] : b === rounds[0] ? [listed] : []))
+}
+
+/** A Session of runs and Stations, timed or listed: its runs are never a console total. */
+export const hasRounds = (run: Pick<LiveRun, 'blocks'>) => run.blocks.some((b) => b.round !== null || b.kind === 'rounds')
+
+/**
  * A row per set to tick, when every Exercise is counted in sets: "Pogo jumps 15 ·
  * set 1 of 2", "Accelerations · 1 of 4", "A-skips 20 m · 1 of 2", "Bike sprints 8–10″". Empty when one
  * isn't, so the Block stays on the clock.
@@ -315,7 +356,6 @@ function liveStation({ prescription: rx }: Exercise): LiveStation[] {
       meters: rx.meters ?? null,
       reps: rx.reps ?? null,
       pounds: stationPounds(stations[rx.station]),
-      ...(rx.target !== undefined && { target: rx.target }),
     },
   ]
 }
@@ -544,7 +584,7 @@ export function startRun({ week, session, date, environment }: LiveStart, now: n
     heading: sessionHeading(session),
     date,
     environment,
-    blocks: liveBlocks(session),
+    blocks: session.type === 'hyrox' ? listRounds(liveBlocks(session)) : liveBlocks(session),
     startedAt: now,
     block: 0,
     blockStartedAt: now,
@@ -718,56 +758,22 @@ export function legElapsed(run: LiveRun, now: number): number {
   return currentLeg(run) === null ? elapsed : Math.max(0, elapsed - legsDone(run, run.block).reduce((sum, s) => sum + s, 0))
 }
 
-/** What the clock is up against on a leg or Block that counts up: a Station target, or a run's distance at its pace. */
+/** What the clock is up against on a run that counts up: its distance at its target pace. */
 export interface ClockTarget {
   seconds: number
-  kind: 'station' | 'run'
 }
 
 /**
- * The time the current leg is racing: the Station target of the Station on
- * the clock, or how long the run takes at its target pace. Null where the
- * clock counts down, the Station has no target yet, or the run is RPE only.
+ * The time the current run is racing: how long its distance takes at its
+ * target pace. Null where the clock counts down, on a Station, or on a run by RPE only.
  */
 export function clockTarget(run: LiveRun, context: RunContext): ClockTarget | null {
   const block = run.blocks[run.block]
-  if (!block || block.seconds !== null) return null
+  if (!block || block.seconds !== null || !block.meters) return null
   const leg = currentLeg(run)
-  const part = leg === null ? null : roundLegs(block)[leg]
-  if ((block.kind === 'distance' || part === 'run') && block.meters) {
-    const pace = liveTarget(block, context)?.pace ?? null
-    return pace === null ? null : { seconds: Math.round((pace * block.meters) / 1000), kind: 'run' }
-  }
-  const station = block.kind === 'station' ? block.stations[0] : block.stations.find((s) => s.station === part)
-  return station?.target === undefined ? null : { seconds: station.target, kind: 'station' }
-}
-
-/** A Station finished against its Station target. */
-export interface StationVerdict {
-  block: number
-  station: StationId
-  seconds: number
-  target: number
-}
-
-/** Every Station timed so far that had a Station target, in the order they were done. */
-export function stationVerdicts(run: LiveRun): StationVerdict[] {
-  return run.blocks.flatMap((block, i): StationVerdict[] => {
-    if (block.kind === 'station') {
-      const [station] = block.stations
-      const split = run.splits.find((s) => s.block === i)
-      return station?.target === undefined || !split
-        ? []
-        : [{ block: i, station: station.station, seconds: split.seconds, target: station.target }]
-    }
-    const done = legsDone(run, i)
-    return roundLegs(block).flatMap((part, leg) => {
-      const station = block.stations.find((s) => s.station === part)
-      return station?.target === undefined || done[leg] === undefined
-        ? []
-        : [{ block: i, station: station.station, seconds: done[leg], target: station.target }]
-    })
-  })
+  if (block.kind !== 'distance' && (leg === null || roundLegs(block)[leg] !== 'run')) return null
+  const pace = liveTarget(block, context)?.pace ?? null
+  return pace === null ? null : { seconds: Math.round((pace * block.meters) / 1000) }
 }
 
 /** The seconds on the clock for the Session's work: every round, run and Station timed, added up. Null before the first. */
@@ -1150,7 +1156,7 @@ export const sessionRpe = (session: Session) => predictedRpe({ type: session.typ
 /** The Session log a finished Live session saves. */
 export function liveLog(run: LiveRun, now: number, input: LiveLogInput): SessionLog {
   const status = liveStatus(run)
-  const circuit = run.blocks.some((b) => b.round !== null)
+  const circuit = hasRounds(run)
   return {
     id: input.id,
     week: run.week,
@@ -1208,6 +1214,8 @@ export function parseLiveRun(value: unknown): LiveRun | null {
     stations: b.stations ?? [],
     // Rounds stored before HYROX ran Station first ran first.
     runFirst: typeof b.runFirst === 'boolean' ? b.runFirst : b.kind === 'round' && b.meters !== null,
+    // Before a HYROX session's rounds were listed on one stopwatch, none were.
+    rounds: Array.isArray(b.rounds) ? b.rounds : [],
     checklist: Array.isArray(b.checklist) ? b.checklist : [],
     // Before rests between sets, none.
     rests: Array.isArray(b.rests) ? b.rests : [],

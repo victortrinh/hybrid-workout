@@ -215,7 +215,7 @@ export function coach({
       : []),
     ...(position.kind === 'in-week' ? strength.suggestions : []),
   ]
-  const week = planned && adapt(program, planned, suggestions, logs, equipment, paces)
+  const week = planned && adapt(planned, suggestions, logs, equipment, paces)
 
   const painNow = acceptedPain(suggestions)
   const logged: Logged[] = [
@@ -309,7 +309,7 @@ function lateSessions(
         return !log || log.date === today
       })
       if (late.length === 0) return []
-      const prescribed = adapt(program, week, suggestionsFor(program, week, logs, decisions, null, today), logs, equipment, paces)
+      const prescribed = adapt(week, suggestionsFor(program, week, logs, decisions, null, today), logs, equipment, paces)
       return late.map((session) => ({
         session: prescribed.sessions.find((s) => s.id === session.id) ?? equip(session, equipment),
         week: week.number,
@@ -812,7 +812,6 @@ function reEntryFor(
  * Session logged before the pain stays as it was.
  */
 function adapt(
-  program: Program,
   week: Week,
   suggestions: Suggestion[],
   logs: SessionLog[],
@@ -844,7 +843,7 @@ function adapt(
           // Moves a lift's Working weight, not the Prescription: the load is resolved on Start.
           return adapted
       }
-    }, hyroxMinutes(stationRules(program, week, logs), logs, paces)),
+    }, hyroxMinutes(stationRules(week, logs), logs, paces)),
     equipment,
   )
 }
@@ -868,5 +867,5 @@ export function prescribedWeek(
   const week = findWeek(program, number)
   if (!week) return null
   const suggestions = suggestionsFor(program, week, logs, decisions, readiness, readiness?.today ?? null)
-  return adapt(program, week, suggestions, logs, equipment, paces)
+  return adapt(week, suggestions, logs, equipment, paces)
 }

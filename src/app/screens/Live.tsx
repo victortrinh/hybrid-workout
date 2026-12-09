@@ -16,6 +16,7 @@ import {
   advance,
   answer,
   answerStations,
+  hasRounds,
   asksAfter,
   blockElapsed,
   blockLeft,
@@ -47,13 +48,11 @@ import {
   resume,
   roundLegs,
   shortBlocks,
-  stationVerdicts,
   tick,
   undo,
   UNDO_MS,
   type ClockTarget,
   type LiveBlock,
-  type StationVerdict,
   type LiveRun,
   type LiveStation,
   type LiveTarget,
@@ -76,7 +75,7 @@ import { RestCountdown } from '../components/RestCountdown'
 import { StripedNumeral } from '../components/StripedNumeral'
 import { nb } from '../format'
 import { blockChangeCue, keepAwake, letSleep, unlockSound } from '../liveCues'
-import { finishLine, liveLine, repsLine, tallyLine, underOver, verdictLine } from '../liveCopy'
+import { finishLine, liveLine, repsLine } from '../liveCopy'
 import { finishClock } from '../../domain/recap'
 import { navigate, SCREEN_PATH } from '../router'
 import { useSideways } from '../useSideways'
@@ -183,9 +182,8 @@ function Running({
   const block: LiveBlock | undefined = run.blocks[run.block]
   const leg = currentLeg(run)
   const target = block && targetFor(block, context, leg)
-  // What the clock is up against on a leg that counts up: a Station target, or the run's distance at its pace.
+  // What the clock is up against on a run that counts up: its distance at its pace.
   const racing = over ? null : clockTarget(run, context)
-  const verdicts = stationVerdicts(run)
   const [backTo, setBackTo] = useState<number | null>(null)
   const sideways = useSideways()
   // The finish sheet stays one column on its side too: a form, read top to bottom, the page scrolling.
@@ -287,15 +285,9 @@ function Running({
 
   // The parts that move to the other column when the phone is on its side: the Block, the Coach's line, the sets.
   const blockWords = block && nb(run.ready ? readyWords(block, target) : `${block.name} · ${blockLength(block)}`)
-  // The Station just finished, against its Station target: said once, while the clock waits.
-  const judged = run.ready ? verdicts.findLast((v) => v.block === run.block - 1) : undefined
   const coachLine =
     block &&
-    (run.ready
-      ? judged
-        ? `${verdictLine(stations[judged.station].name, clock(judged.seconds), judged.seconds - judged.target)} Tap Start when you’re set.`
-        : 'The clock waits. Tap Start when you’re set.'
-      : liveLine(block, run))
+    (run.ready ? 'The clock waits. Tap Start when you’re set.' : liveLine(block, run))
   const paceLane = racing && (
     <p key={`${run.block}-${leg}`} className="mt-3 grid gap-1.5 text-[20px] leading-tight font-bold">
       <span aria-hidden="true" className="relative block h-2 overflow-hidden bg-cobalt-soft">
@@ -310,10 +302,11 @@ function Running({
       leg={leg}
       done={run.legs.filter((l) => l.block === run.block).map((l) => l.seconds)}
       effort={runEffortWords(block, context)}
-      racing={racing !== null}
     />
+  ) : block.kind === 'rounds' ? (
+    <RoundList block={block} />
   ) : (
-    block.stations.length > 0 && <StationList block={block} racing={racing !== null} />
+    block.stations.length > 0 && <StationList block={block} />
   ))
   const checklist = block && isChecklist(block) && (
     <Checklist block={block} ticked={run.ticked} onTick={(row) => act((r, now) => tick(r, row, now))} />
@@ -428,7 +421,7 @@ function Running({
           <>
             <p className="mt-5 text-[20px] font-bold">{run.ending ? 'Ended early' : 'Session over'}</p>
             <p className="mt-2 text-[18px] font-semibold">{finishLine(liveStatus(run))}</p>
-            <Clocked run={run} verdicts={verdicts} />
+            <Clocked run={run} />
             <OnTarget run={run} context={context} />
           </>
         ) : side ? (
@@ -456,7 +449,7 @@ function Running({
               // The sets, a tap each between jumps, take the target's place; the clock only counts up beside them.
               checklist
             ) : (
-              <p className="mt-2 text-headline">{nb(feelWords(block, context))}</p>
+              <p className={block.kind === 'rounds' ? 'mt-2 text-[20px] leading-tight font-bold' : 'mt-2 text-headline'}>{nb(feelWords(block, context))}</p>
             )}
             {/* The pace lane over the clock, not under it: the holder's lip covers the bottom edge. */}
             <div className="mt-auto">
@@ -482,7 +475,7 @@ function Running({
                 )}
               </p>
             ) : (
-              <p className="mt-2 text-headline">{nb(feelWords(block, context))}</p>
+              <p className={block.kind === 'rounds' ? 'mt-2 text-[20px] leading-tight font-bold' : 'mt-2 text-headline'}>{nb(feelWords(block, context))}</p>
             )}
             <div className="mt-3.5 flex items-end justify-between gap-4">
               <span>
@@ -566,7 +559,6 @@ function Running({
             )}
             <Lanes
               run={run}
-              verdicts={verdicts}
               context={context}
               fillRef={fillRef}
               onBack={(b) => (redone(run, b).length > 0 ? setBackTo(b) : act((r, now) => goBack(r, b, now)))}
@@ -617,6 +609,8 @@ function targetFor(block: LiveBlock, context: RunContext, leg: number | null): L
     figure: `${value} ${unit}`,
     words,
   })
+  // Listed rounds have no one number to dial: the list is the screen, the run's speed a line above it.
+  if (block.kind === 'rounds') return null
   const part = leg === null ? null : roundLegs(block)[leg]
   const station = block.kind === 'station' ? block.stations[0] : block.stations.find((s) => s.station === part)
   if ((block.kind === 'distance' || part === 'run') && block.meters) {
@@ -646,6 +640,7 @@ function targetFor(block: LiveBlock, context: RunContext, leg: number | null): L
 function finishedLabel(block: LiveBlock, leg: number | null): string {
   if (!block.work && (block.seconds !== null || isChecklist(block) || block.kind === 'setup')) return 'Done'
   if (block.seconds !== null) return 'Skip block'
+  if (block.kind === 'rounds') return 'Stop'
   if (leg !== null) {
     const part = roundLegs(block)[leg]
     return `Finished ${part === 'run' ? km(block.meters ?? 0) : legName(part)}`
@@ -664,28 +659,20 @@ const volume = (leg: LiveStation) => (leg.reps ? `${leg.reps} reps` : leg.meters
 const stationWords = (leg: LiveStation) =>
   [volume(leg), poundsWords(stations[leg.station], leg.pounds)].filter(Boolean).join(' · ')
 
-/** "Station target 0:58": the time to beat, where the Station has one. */
-const targetWords = (leg: LiveStation | undefined) => (leg?.target === undefined ? '' : `Station target ${clock(leg.target)}`)
-
-/** A Station's words with its Station target after them. */
-const withTarget = (words: string, leg: LiveStation | undefined) => [words, targetWords(leg)].filter(Boolean).join(' · ')
-
 /** The pace lane's words: what the clock is racing, then that it's past it. Only the words change, never a number. */
-function racingWords({ seconds, kind }: ClockTarget, past: boolean): string {
+function racingWords({ seconds }: ClockTarget, past: boolean): string {
   const time = clock(seconds)
-  if (kind === 'station') return past ? `Over the Station target, ${time}` : `Station target ${time}`
   return past ? `Past ${time}` : `${time} at this pace`
 }
 
 /**
  * The finish sheet's number: the time on the clock for the Session's work, every
- * round, run and Station added up, and how the Stations did against their Station targets.
+ * round, run and Station added up.
  */
-function Clocked({ run, verdicts }: { run: LiveRun; verdicts: StationVerdict[] }) {
+function Clocked({ run }: { run: LiveRun }) {
   const seconds = clockedSeconds(run)
   if (seconds === null) return null
   const rounds = run.splits.filter((s) => run.blocks[s.block]?.kind === 'round').length
-  const beat = verdicts.filter((v) => v.seconds <= v.target).length
   return (
     <>
       <p className="@container mt-4">
@@ -694,7 +681,6 @@ function Clocked({ run, verdicts }: { run: LiveRun; verdicts: StationVerdict[] }
       <p className="mt-2 text-[20px] font-bold">
         {nb(rounds > 0 ? `on the clock · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'on the clock')}
       </p>
-      {verdicts.length > 0 && <p className="mt-1 text-[18px] font-semibold">{tallyLine(beat, verdicts.length)}</p>}
     </>
   )
 }
@@ -721,11 +707,9 @@ function OnTarget({ run, context }: { run: LiveRun; context: RunContext }) {
  * A round's Stations, large enough to read from the floor; a Race
  * simulation Station's load; every Station to load on Set up. Sled loads are the plates to add.
  */
-function StationList({ block, racing }: { block: LiveBlock; racing: boolean }) {
+function StationList({ block }: { block: LiveBlock }) {
   if (block.kind === 'station') {
-    // The pace lane says the Station target when the clock is racing it.
-    const pounds = poundsWords(stations[block.stations[0].station], block.stations[0].pounds)
-    const load = racing ? pounds : withTarget(pounds, block.stations[0])
+    const load = poundsWords(stations[block.stations[0].station], block.stations[0].pounds)
     return load ? <p className="mt-2 text-[22px] font-bold">{nb(load)}</p> : null
   }
   return (
@@ -733,10 +717,39 @@ function StationList({ block, racing }: { block: LiveBlock; racing: boolean }) {
       {block.stations.map((leg) => (
         <li key={leg.station} className="text-[22px] leading-tight font-bold">
           {stations[leg.station].name}{' '}
-          <span className="block text-[17px] font-semibold">{nb(withTarget(stationWords(leg), leg))}</span>
+          <span className="block text-[17px] font-semibold">{nb(stationWords(leg))}</span>
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * A HYROX session's rounds, every one listed: its run, then its Station at
+ * its volume and load. Nothing to tap: one stopwatch runs from Start to Stop.
+ */
+function RoundList({ block }: { block: LiveBlock }) {
+  return (
+    <ol aria-label="Rounds" className="mt-3 grid gap-2">
+      {block.rounds.map((r) => {
+        const run = r.meters === null ? [] : [`${km(r.meters)} run`]
+        const names = r.stations.map((s) => stations[s.station].name)
+        return (
+          <li key={r.round} className="grid grid-cols-[1.5ch_1fr] gap-x-2.5 text-[19px] leading-tight font-bold">
+            <span aria-hidden="true">{r.round}</span>
+            <span>
+              <span className="sr-only">Round {r.round}: </span>
+              {nb((r.runFirst ? [...run, ...names] : [...names, ...run]).join(', then '))}
+              {r.stations.map((s) => (
+                <span key={s.station} className="block text-[16px] font-semibold">
+                  {nb(stationWords(s))}
+                </span>
+              ))}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -750,24 +763,20 @@ function RoundLegs({
   leg,
   done,
   effort,
-  racing,
 }: {
   block: LiveBlock
   leg: number
   done: number[]
   effort: string
-  /** The pace lane is up: it says the Station target, so the leg's own line leaves it out. */
-  racing: boolean
 }) {
   return (
     <ol aria-label="Legs" className="mt-3 grid gap-1.5">
       {roundLegs(block).map((part, i) => {
         const station = block.stations.find((s) => s.station === part)
-        const words = station ? withTarget(stationWords(station), station) : [km(block.meters ?? 0), effort].filter(Boolean).join(' · ')
+        const words = station ? stationWords(station) : [km(block.meters ?? 0), effort].filter(Boolean).join(' · ')
         if (i === leg) {
           // The hero says what and how far: the load and the time to beat, or how hard to run, are all that's left to say.
-          const pounds = station ? poundsWords(stations[station.station], station.pounds) : ''
-          const load = station ? (racing ? pounds : withTarget(pounds, station)) : effort
+          const load = station ? poundsWords(stations[station.station], station.pounds) : effort
           return (
             <li key={part} aria-current="step" className={load ? 'text-[22px] leading-tight font-bold' : 'sr-only'}>
               <span className="sr-only">{legName(part)}, now{load ? ': ' : ''}</span>
@@ -809,6 +818,7 @@ function runEffortWords(block: LiveBlock, context: RunContext): string {
 
 /** Where there's nothing to dial: what the Block is about instead, and a by-feel rep's speed last time. */
 function feelWords(block: LiveBlock, context: RunContext): string {
+  if (block.kind === 'rounds') return ['Runs at', runEffortWords(block, context) || 'Race run pace'].join(' ')
   if (block.effort && 'feel' in block.effort) {
     const feel = { easy: 'Easy', hard: 'Hard, by feel', controlled: 'Controlled', relaxed: 'Relaxed', 'all-out': 'All-out' }[
       block.effort.feel
@@ -829,6 +839,7 @@ function blockLength(block: LiveBlock): string {
     const run = km(block.meters ?? 0)
     return block.runFirst ? `${run} + ${stations}` : `${stations} + ${run}`
   }
+  if (block.kind === 'rounds') return 'Start to Stop'
   if (block.kind === 'setup') return `${block.stations.length} ${block.stations.length === 1 ? 'Station' : 'Stations'}`
   if (block.kind === 'station') return volume(block.stations[0])
   if (isChecklist(block)) return `${block.checklist.length} sets`
@@ -960,14 +971,11 @@ function GoBackCheck({
 
 function Lanes({
   run,
-  verdicts,
   context,
   fillRef,
   onBack,
 }: {
   run: LiveRun
-  /** Each Station timed against its Station target. */
-  verdicts: StationVerdict[]
   context: RunContext
   fillRef: React.RefObject<HTMLElement | null>
   /** An earlier Block tapped: back to it. */
@@ -978,16 +986,10 @@ function Lanes({
       {run.blocks.map((b, i) => {
         const current = i === run.block
         const target = b.kind === 'rep' ? liveTarget(b, context) : null
-        const split = b.round !== null ? run.splits.find((s) => s.block === i) : undefined
-        // A round that's over is a line of the scoreboard: each leg's time, and its Stations against their targets.
+        const split = b.round !== null || b.kind === 'rounds' ? run.splits.find((s) => s.block === i) : undefined
+        // A round that's over is a line of the scoreboard: each leg's time.
         const legTimes = i < run.block ? run.legs.filter((l) => l.block === i).map((l) => clock(l.seconds)) : []
-        const judged = verdicts.filter((v) => v.block === i)
-        const score =
-          legTimes.length > 1
-            ? [legTimes.join(' + '), judged.length > 0 && underOver(judged.reduce((sum, v) => sum + v.seconds - v.target, 0))]
-                .filter(Boolean)
-                .join(' · ')
-            : null
+        const score = legTimes.length > 1 ? legTimes.join(' + ') : null
         return (
           <li
             key={i}
@@ -1312,7 +1314,7 @@ function FinishSheet({
   onDiscard: () => void
 }) {
   // A circuit's runs are logged round by round, not as a console total.
-  const indoor = run.environment === 'indoor' && !run.blocks.some((b) => b.round !== null)
+  const indoor = run.environment === 'indoor' && !hasRounds(run)
   const mile = context.unit === 'mph'
   const [distance, setDistance] = useState(Number.NaN)
   const [predicted] = useState(() => predictedRpe(run))

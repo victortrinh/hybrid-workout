@@ -18,13 +18,20 @@ const live = (page: Page) => {
     timer: page.getByRole('timer'),
     line: band.locator('[aria-live]'),
     stations: band.getByRole('list', { name: 'Stations' }).getByRole('listitem'),
-    /** A HYROX round's legs: the one on the clock, then the rest. */
+    /** A HYROX session's rounds, every one listed. */
+    rounds: band.getByRole('list', { name: 'Rounds' }).getByRole('listitem'),
+    /** A round timed leg by leg, as HYROX once ran: never shown now. */
     legs: band.getByRole('list', { name: 'Legs' }).getByRole('listitem'),
+    /** The one tap that ends a HYROX session's rounds. */
+    stop: page.getByRole('button', { name: 'Stop', exact: true }),
     finished: page.getByRole('button', { name: /^(Skip block|Done|Finished .+)$/ }),
     /** Start, on the Ready screen before a round or the first run. */
     start: page.getByRole('button', { name: 'Start', exact: true }),
   }
 }
+
+/** A line of the page as a pattern, whatever its spaces are: the app keeps units and numbers together with no-break spaces. */
+const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'))
 
 /** axe waits on timers of its own, so the clock runs while it scans, then stops again at `then`. */
 async function scan(page: Page, then?: Date) {
@@ -41,7 +48,7 @@ const WEEK_2 = [
   ...weekDone(3, ['strength', 'hyrox-b', 'run'], '2026-11-23'),
 ]
 
-test('a six-round HYROX session: Set up off the clock, each run then its Station, a lighter sled in round 1', async ({ page }) => {
+test('a six-round HYROX session: Set up off the clock, then every round listed on one stopwatch from Start to Stop', async ({ page }) => {
   const sent = await serveHistory(page, caughtUp(1, WEEK_2))
   const start = new Date(WEEK_3.getTime() + 1000)
   await page.clock.install({ time: aMinuteBefore(WEEK_3) })
@@ -61,12 +68,8 @@ test('a six-round HYROX session: Set up off the clock, each run then its Station
   await expect(s.block).toHaveText('Warm-up · 5 min')
   await expect(s.timer).toHaveText('05:00')
   const blocks = page.getByRole('list', { name: 'Blocks' }).getByRole('listitem')
-  await expect(blocks).toHaveText([
-    /^Warm-up\s*5 min$/,
-    /^Set up\s*4 Stations$/,
-    ...[1, 2, 3, 4, 5, 6].map((n) => new RegExp(`^Round ${n} of 6\\s*400 m \\+ 1 Station$`)),
-    /^Cooldown\s*4 min$/,
-  ])
+  // The rounds are one Block: no lane per round, nothing to tap between them.
+  await expect(blocks).toHaveText([/^Warm-up\s*5 min$/, /^Set up\s*4 Stations$/, /^6 rounds\s*Start to Stop$/, /^Cooldown\s*4 min$/])
 
   // The jog runs its 5 minutes.
   await page.clock.fastForward('05:00')
@@ -86,66 +89,41 @@ test('a six-round HYROX session: Set up off the clock, each run then its Station
   await expect(s.finished).toHaveText('Done')
   await s.finished.click()
 
-  // Round 1 holds on Ready until Start: the run first, then the sled push at Race load.
-  await expect(s.block).toHaveText('Ready? Up next: Round 1 of 6 · 400 m run')
+  // The rounds hold on Ready until Start.
+  await expect(s.block).toHaveText('Ready? Up next: 6 rounds · Start to Stop')
   await s.start.click()
-  await expect(s.block).toHaveText('Round 1 of 6 · 400 m + 1 Station')
-  // A tap at the end of each leg: the run first, its clock counting up.
-  await expect(s.target).toHaveText('400')
-  await expect(page.locator('header').getByText('m run', { exact: true })).toBeVisible()
-  await expect(s.legs).toHaveText(['Run, now: Race run pace · RPE 7–8', 'Sled push · 25 m · 335 lb plates (7 × 45 + 20)'])
-  await expect(s.line).toHaveText('Tap Finished at the end of every leg. Technique before speed.')
+  await expect(s.block).toHaveText('6 rounds · Start to Stop')
+  // The whole workout, listed: each round's run, then its Station at its volume and Race load.
+  await expect(s.rounds).toHaveText([
+    words('Round 1: 400 m run, then Sled push 25 m · 335 lb plates (7 × 45 + 20)'),
+    words('Round 2: 400 m run, then Sled pull 25 m · 225 lb plates (5 × 45)'),
+    words('Round 3: 400 m run, then Farmers carry 100 m · 2 × 55 lb'),
+    words('Round 4: 400 m run, then Sandbag lunges 25 m · 45 lb'),
+    // Rounds 5 and 6: the last two Stations again.
+    words('Round 5: 400 m run, then Farmers carry 100 m · 2 × 55 lb'),
+    words('Round 6: 400 m run, then Sandbag lunges 25 m · 45 lb'),
+  ])
+  await expect(page.locator('header')).toContainText(/Runs\sat\sRace\srun\space\s·\sRPE\s7–8/)
+  await expect(s.line).toHaveText('Work down the list, straight on. Tap Stop after the last Station.')
+  // One stopwatch, counting up: no leg to tap, no Station timed, nothing to beat.
   await expect(s.timer).toHaveText('00:00')
-  await expect(s.finished).toHaveText('Finished 400 m')
+  await expect(s.legs).toHaveCount(0)
+  await expect(page.locator('header')).not.toContainText('Station target')
+  await expect(page.getByRole('button', { name: /^Finished/ })).toHaveCount(0)
   await scan(page, new Date(start.getTime() + 9.5 * 60_000))
-  await page.clock.fastForward('02:30')
-  await expect(s.timer).toHaveText('03:00')
-  await s.finished.click()
+  await page.clock.fastForward('30:30')
+  await expect(s.timer).toHaveText('31:00')
+  await s.stop.click()
 
-  // Then the sled push, on a clock of its own; the run struck through with its split.
-  await expect(s.target).toHaveText('25')
-  await expect(page.locator('header').getByText('m Sled push', { exact: true })).toBeVisible()
-  await expect(s.timer).toHaveText('00:00')
-  await expect(s.legs).toHaveText(['Run · 400 m · Race run pace · RPE 7–8, done in 3:00', 'Sled push, now: 335 lb plates (7 × 45 + 20)'])
-  // A second tap a moment after is a bounce: still on the sled push.
-  await s.finished.click()
-  await expect(s.finished).toHaveText('Finished Sled push')
-  await page.clock.fastForward('02:00')
-  await s.finished.click()
-  await s.start.click()
-  await expect(s.block).toHaveText('Round 2 of 6 · 400 m + 1 Station')
-
-  // Round 1 was heavy: the sled push went down to 315 lb.
-  const check = page.getByRole('region', { name: 'Round 1 of 6: as written?' })
-  await expect(check).toContainText('Round 1 of 6: 400 m + 1 Station, as written?')
-  await check.getByRole('button', { name: 'Changed' }).click()
-  await expect(check.getByRole('textbox', { name: 'Run, m' })).toHaveValue('400')
-  await check.getByRole('textbox', { name: 'Sled push, lb' }).fill('315')
-  await check.getByRole('button', { name: 'Save' }).click()
-  await expect(check).toBeHidden()
-  await expect(s.legs).toHaveText(['Run, now: Race run pace · RPE 7–8', 'Sled pull · 25 m · 225 lb plates (5 × 45)'])
-
-  // Rounds 2 to 5 go unanswered: they log as written. Round 5 is the farmers carry again.
-  const rounds2to5 = [['02:00', '03:30'], ['02:00', '02:00'], ['02:30', '03:00'], ['02:00', '03:00']]
-  for (const legs of rounds2to5) {
-    for (const leg of legs) {
-      await page.clock.fastForward(leg)
-      await s.finished.click()
-    }
-    await s.start.click()
-  }
-  await expect(s.legs).toHaveText(['Run, now: Race run pace · RPE 7–8', 'Sandbag lunges · 25 m · 45 lb'])
-  await expect(s.line).toHaveText('Last round. Same technique, tired legs.')
-  for (const leg of ['02:30', '03:00']) {
-    await page.clock.fastForward(leg)
-    await s.finished.click()
-  }
+  // Stop: straight on to the cooldown, with nothing asked about the rounds.
   await expect(s.block).toHaveText('Cooldown · 4 min')
-  await expect(blocks.nth(3)).toHaveText(/^Round 2 of 6, done\s*2:00 \+ 3:30$/)
+  await expect(page.getByRole('region', { name: /as written\?$/ })).toHaveCount(0)
+  await expect(blocks.nth(2)).toHaveText(/^6 rounds, done\s*Start to Stop · 31:00$/)
 
   await page.clock.fastForward('04:00')
   await expect(page.getByText('Session over')).toBeVisible()
-  // The runs are logged round by round: no console total to ask for.
+  await expect(page.locator('header')).toContainText('31:00')
+  // Runs between Stations: no console total to ask for.
   await expect(page.getByRole('textbox', { name: /Console distance/ })).toHaveCount(0)
   await page.getByRole('radio', { name: '7', exact: true }).check({ force: true })
   await scan(page)
@@ -153,48 +131,20 @@ test('a six-round HYROX session: Set up off the clock, each run then its Station
 
   await expect(page).toHaveURL('/')
   await expect(bucketOf(page).getByRole('listitem').nth(3)).toHaveText(/^HYROX A.*Done, Wed$/)
-  const row = (round: number, part: string, change: Record<string, number | null>) => ({
-    round,
-    part,
-    pounds: null,
-    meters: null,
-    reps: null,
-    seconds: null,
-    ...change,
-  })
+  // The jog, the rounds and the cooldown, Set up left out; no Station logs.
   await expect.poll(() => sent.at(-1)).toMatchObject({
     week: 3,
     sessionId: 'hyrox-a',
     status: 'done',
+    minutes: 40,
     rpe: 7,
     distanceMeters: null,
     intervals: [],
-    // Each round's time, then its run and its Station, each with a split of its own.
-    stations: [
-      row(1, 'round', { seconds: 300 }),
-      row(1, 'run', { meters: 400, seconds: 180 }),
-      row(1, 'sled-push', { meters: 25, pounds: 315, seconds: 120 }),
-      row(2, 'round', { seconds: 330 }),
-      row(2, 'run', { meters: 400, seconds: 120 }),
-      row(2, 'sled-pull', { meters: 25, pounds: 225, seconds: 210 }),
-      row(3, 'round', { seconds: 240 }),
-      row(3, 'run', { meters: 400, seconds: 120 }),
-      row(3, 'farmers-carry', { meters: 100, pounds: 55, seconds: 120 }),
-      row(4, 'round', { seconds: 330 }),
-      row(4, 'run', { meters: 400, seconds: 150 }),
-      row(4, 'sandbag-lunges', { meters: 25, pounds: 45, seconds: 180 }),
-      // Rounds 5 and 6: the last two Stations again.
-      row(5, 'round', { seconds: 300 }),
-      row(5, 'run', { meters: 400, seconds: 120 }),
-      row(5, 'farmers-carry', { meters: 100, pounds: 55, seconds: 180 }),
-      row(6, 'round', { seconds: 330 }),
-      row(6, 'run', { meters: 400, seconds: 150 }),
-      row(6, 'sandbag-lunges', { meters: 25, pounds: 45, seconds: 180 }),
-    ],
+    stations: [],
   })
 })
 
-test('on an iPhone SE a HYROX round fits: target, clock and action without scrolling, and each Block opens at the top', async ({ page }) => {
+test('on an iPhone SE the listed rounds fit: the clock and Stop without scrolling the page, the list from its top', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   await serveHistory(page, caughtUp(1, WEEK_2))
   await page.clock.install({ time: aMinuteBefore(WEEK_3) })
@@ -206,11 +156,6 @@ test('on an iPhone SE a HYROX round fits: target, clock and action without scrol
 
   const s = live(page)
   const blockList = page.getByRole('list', { name: 'Blocks' })
-  const onScreen = async () => {
-    // The page itself never scrolls; what doesn't fit scrolls inside the Block list.
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
-    for (const el of [s.target, s.timer, s.finished]) await expect(el).toBeInViewport({ ratio: 1 })
-  }
   const scrollBlocksDown = () =>
     // The band too, in case a long Block let it scroll.
     blockList.evaluate((list) => {
@@ -227,67 +172,63 @@ test('on an iPhone SE a HYROX round fits: target, clock and action without scrol
   await s.finished.click()
   await s.start.click()
 
-  await expect(s.block).toHaveText('Round 1 of 6 · 400 m + 1 Station')
-  await onScreen()
+  await expect(s.block).toHaveText('6 rounds · Start to Stop')
+  // The page itself never scrolls; the list scrolls inside the field.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+  for (const el of [s.timer, s.stop, s.rounds.first()]) await expect(el).toBeInViewport({ ratio: 1 })
   await expect(page.locator('header')).toHaveJSProperty('scrollTop', 0)
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
-
-  // Every leg keeps its target, clock and tap on screen.
-  await expect(s.finished).toHaveText('Finished 400 m')
-  await page.clock.fastForward('03:20')
-  await s.finished.click()
-  await expect(s.finished).toHaveText('Finished Sled push')
-  await onScreen()
-
-  // Scrolled down the list mid-round, the next round still opens on its distance.
-  await scrollBlocksDown()
-  await page.clock.fastForward('03:20')
-  await s.finished.click()
-  await s.start.click()
-  await expect(s.block).toHaveText('Round 2 of 6 · 400 m + 1 Station')
-  await onScreen()
-  await expect(page.locator('header')).toHaveJSProperty('scrollTop', 0)
+  // The last round is a scroll of the field away.
+  await s.rounds.last().scrollIntoViewIfNeeded()
+  await expect(s.rounds.last()).toBeInViewport({ ratio: 1 })
+  await expect(s.stop).toBeInViewport({ ratio: 1 })
 })
 
 test('a split too quick to be true is asked about before saving, and saved as put right', async ({ page }) => {
-  const sent = await serveHistory(page, caughtUp(1, WEEK_2))
-  await page.clock.install({ time: aMinuteBefore(WEEK_3) })
+  // Wednesday of Week 16: the Race simulation, Up next, times every run and Station.
+  const wednesday = new Date('2027-02-24T12:00:00-05:00')
+  const sent = await serveHistory(
+    page,
+    caughtUp(15, [
+      ...weekDone(15, ['hyrox', 'run', 'strength'], '2027-02-17'),
+      ...weekDone(16, ['strength', 'run'], '2027-02-22'),
+    ]),
+  )
+  await page.clock.install({ time: aMinuteBefore(wednesday) })
   await page.goto('/')
-  // HYROX A Up next says the served history has loaded; only then is the clock paused.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('HYROX A, 6 rounds')
-  await page.clock.pauseAt(new Date(WEEK_3.getTime() + 1000))
-  await page.getByRole('button', { name: 'Start HYROX A' }).click()
+  // The Up next heading says the served history has loaded; only then is the clock paused.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Race simulation, half A')
+  await page.clock.pauseAt(new Date(wednesday.getTime() + 1000))
+  await page.getByRole('button', { name: /^Start / }).click()
 
   const s = live(page)
   await s.finished.click()
-  await s.finished.click()
   await s.start.click()
 
-  // The thumb slipped: the 400 m run tapped at 0:20, so the sled push took the rest.
+  // The thumb slipped: the 1 km run tapped at 0:20, so the SkiErg took the rest.
   await page.clock.fastForward('00:20')
   await s.finished.click()
-  await page.clock.fastForward('03:00')
+  await page.clock.fastForward('07:00')
   await s.finished.click()
   await page.getByRole('button', { name: 'End' }).click()
 
   const quick = page.getByRole('region', { name: 'Too quick to be right' })
-  const run = quick.getByRole('textbox', { name: 'Run, round 1 · 400 m' })
+  const run = quick.getByRole('textbox', { name: 'Run 1 · 1 km' })
   await expect(run).toHaveValue('0:20')
-  await expect(quick).toContainText('0:20 for 400 m is a slipped thumb, not a split.')
+  await expect(quick).toContainText('0:20 for 1 km is a slipped thumb, not a split.')
   await page.getByRole('radio', { name: '8', exact: true }).check({ force: true })
   // Saving as it is isn't an option: the time has to be put right or cleared.
   await page.getByRole('button', { name: 'Save log' }).click()
   await expect(quick).toContainText('0:20 can’t be right. Put the real time, or clear it to leave it untimed.')
   await expect(page).toHaveURL('/live')
-  await run.fill('2:50')
+  await run.fill('4:50')
   await scan(page)
   await page.getByRole('button', { name: 'Save log' }).click()
 
   await expect(page).toHaveURL('/')
-  await expect.poll(() => (sent.at(-1) as { stations: unknown[] } | undefined)?.stations.slice(0, 3)).toEqual([
-    { round: 1, part: 'round', pounds: null, meters: null, reps: null, seconds: 200 },
-    { round: 1, part: 'run', pounds: null, meters: 400, reps: null, seconds: 170 },
-    { round: 1, part: 'sled-push', pounds: 335, meters: 25, reps: null, seconds: 180 },
+  await expect.poll(() => (sent.at(-1) as { stations: unknown[] } | undefined)?.stations.slice(0, 2)).toEqual([
+    { round: 1, part: 'run', pounds: null, meters: 1000, reps: null, seconds: 290 },
+    { round: 1, part: 'skierg', pounds: null, meters: 1000, reps: null, seconds: 420 },
   ])
 })
 
@@ -409,7 +350,7 @@ const hyroxA = (week: number, date: string, sled: number, runs: number[]) => ({
   ],
 })
 
-test('each Station shows its Station target on the Session sheet and the round clock; the log shows the Fade', async ({ page }) => {
+test('no Station has a time to beat, on the Session sheet or the listed rounds; an older log still shows the Fade', async ({ page }) => {
   const history = [
     hyroxA(1, '2026-11-10', 180, [100, 104, 106, 108]),
     hyroxA(2, '2026-11-17', 170, [100, 104, 108, 112]),
@@ -426,39 +367,22 @@ test('each Station shows its Station target on the Session sheet and the round c
   await expect(page.getByText(/^30\smin\s\+\s~5′\ssetup/).filter({ visible: true }).first()).toBeVisible()
   await page.clock.pauseAt(new Date(WEEK_3.getTime() + 1000))
 
-  // Two logs at each volume, both RPE 7 or under: the Station best less 3%, to the second.
+  // Two logs at each volume, both easy: still no time to beat on any Station.
   await page.getByRole('button', { name: 'Show the Prescription' }).click()
   const sheet = page.getByRole('dialog', { name: /^HYROX A, / })
-  const rounds = sheet.getByRole('listitem').filter({ hasText: /Station target/ })
-  const targets = [
-    /^Sled\spush\s·\s25\sm\s·\s335\slb\splates\s\(7\s×\s45\s\+\s20\)\s·\sStation\starget\s2:45$/,
-    /^Sled\spull\s·\s25\sm\s·\s225\slb\splates\s\(5\s×\s45\)\s·\sStation\starget\s2:26$/,
-    /^Farmers\scarry\s·\s100\sm\s·\s2\s×\s55\slb\s·\sStation\starget\s0:58$/,
-    /^Sandbag\slunges\s·\s25\sm\s·\s45\slb\s·\sStation\starget\s1:27$/,
-  ]
-  // Six rounds: the four Stations, then the last two again, each time with its target.
-  await expect(rounds).toHaveText([...targets, ...targets.slice(2)])
+  await expect(sheet.getByRole('listitem').filter({ hasText: /^Sled\spush\s·\s25\sm/ })).toHaveText(/^Sled\spush\s·\s25\sm\s·\s335\slb\splates\s\(7\s×\s45\s\+\s20\)$/)
+  await expect(sheet.getByText(/Station target/)).toHaveCount(0)
   await page.keyboard.press('Escape')
 
+  // Live lists the rounds on one stopwatch: no Station is timed there either.
   await page.getByRole('button', { name: 'Start HYROX A' }).click()
   const s = live(page)
   await s.finished.click()
   await expect(s.block).toHaveText('Set up · 4 Stations')
   await s.finished.click()
   await s.start.click()
-  await expect(s.legs).toHaveText(['Run, now: Race run pace · RPE 7–8', /^Sled\spush\s·\s25\sm\s·\s335\slb\splates\s\(7\s×\s45\s\+\s20\)\s·\sStation\starget\s2:45$/])
-  await page.clock.fastForward('01:40')
-  await s.finished.click()
-  await expect(s.legs).toHaveText([/^Run\s·\s400\sm\s·\sRace\srun\space\s·\sRPE\s7–8,\sdone\sin\s1:40$/, /^Sled\spush,\snow:\s335\slb\splates\s\(7\s×\s45\s\+\s20\)$/])
-  // The pace lane says what the clock is racing: the Station target, and that it's past once it is.
-  await expect(page.locator('header')).toContainText('Station target 2:45')
-  await page.clock.fastForward('02:40')
-  await s.finished.click()
-  // Five seconds under: the Coach says so while the clock waits, and the round's lane keeps the score.
-  await expect(page.locator('header')).toContainText(/Sled push in 2:40, 5 s under the Station target\. Keep that\./)
-  await expect(page.getByRole('list', { name: 'Blocks' }).getByRole('listitem').nth(2)).toHaveText(/^Round 1 of 6, done\s*1:40 \+ 2:40 · 5 s under$/)
-  await s.start.click()
-  await expect(s.legs).toHaveText(['Run, now: Race run pace · RPE 7–8', /^Sled\spull\s·\s25\sm\s·\s225\slb\splates\s\(5\s×\s45\)\s·\sStation\starget\s2:26$/])
+  await expect(s.rounds).toHaveCount(6)
+  await expect(page.locator('header')).not.toContainText('Station target')
   await scan(page)
 
   // Week 2's runs went from 250 to 280 s/km: the log says so.

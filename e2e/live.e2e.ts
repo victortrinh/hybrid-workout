@@ -700,7 +700,7 @@ const hyroxB = (week: number, date: string, seconds: [ski: number, jumps: number
   ).map(([part, pounds, meters, reps], i) => ({ round: i + 1, part, pounds, meters, reps, seconds: seconds[i] })),
 })
 
-test('a Deload HYROX session runs six rounds, without the two Stations done best last time, and no Station targets', async ({ page }) => {
+test('a Deload HYROX session runs six rounds, without the two Stations done best last time', async ({ page }) => {
   // Wednesday of Week 5, a Deload week: in Week 4 the wall balls matched their best and the jumps came closest to theirs.
   const wednesday = new Date('2026-12-09T12:00:00-05:00')
   const history = caughtUp(4, [hyroxB(3, '2026-11-25', [58, 48, 52, 72]), hyroxB(4, '2026-12-02', [62, 50, 56, 70])])
@@ -725,7 +725,7 @@ test('a Deload HYROX session runs six rounds, without the two Stations done best
   await expect(page.getByRole('list', { name: 'Blocks' }).getByRole('listitem')).toHaveText([
     /^Warm-up/,
     /^Set up\s*4 Stations$/,
-    ...[1, 2, 3, 4, 5, 6].map((n) => new RegExp(`^Round ${n} of 6`)),
+    /^6 rounds/,
     /^Cooldown/,
   ])
   await expect(page.locator('header')).not.toContainText('Station target')
