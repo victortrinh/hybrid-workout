@@ -319,7 +319,7 @@ describe('weekly completion', () => {
 
   it('shows both Easy runs from Week 5, and neither as a miss', () => {
     const seven = weeklyCompletion(program, [], localDate('2026-12-29')).find((w) => w.week === 7)!
-    expect(seven.cells.map((c) => c.session.id)).toEqual(['strength', 'run', 'hyrox', 'easy', 'easy-2'])
+    expect(seven.cells.map((c) => c.session.id)).toEqual(['strength', 'easy', 'run', 'easy-2', 'hyrox'])
     expect(seven).toMatchObject({ required: 3 })
     expect(seven.cells.filter((c) => c.session.optional).every((c) => c.state !== 'missed')).toBe(true)
   })

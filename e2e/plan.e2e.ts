@@ -47,10 +47,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       )
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([
         'Strength, squat 2 × 4',
-        'Run, 3 × 6′',
-        'Race simulation, full run',
         'Easy run, 40′',
+        'Run, 3 × 6′',
         'Second Easy run, 25–30′',
+        'Race simulation, full run',
       ])
       // Prescriptions open one tap away.
       const simulation = page.getByRole('region', { name: 'Race simulation, full run' })

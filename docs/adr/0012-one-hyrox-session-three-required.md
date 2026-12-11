@@ -13,7 +13,7 @@ From Week 5 (Monday 7 December 2026). Weeks 1–4 stay as they were trained, wit
 - **Taper: 6 rounds then 4**, half race volume, 400 m runs, about 35 then 25 minutes.
 - **The Run is Threshold reps in every normal Week.** Compromised intervals (1 km at Race run pace, then 20 wall balls) are dropped: the HYROX Session now has seven Compromised runs of its own. The Compromised run tests stay in Weeks 9, 14 and 19, in place of the Run, since Race run pace and the Training paces come from them.
 - **Two Optional Easy runs in every Week from 5 to 21**: the long one and a second of 25–30 minutes. The second is no longer earned by a fully Done Week. The Taper keeps one.
-- **Bucket order: Strength, the Run, HYROX, then the Easy runs.** On the athlete's days that is Strength on Monday, the Run on Wednesday two days clear of it, HYROX on Friday with the weekend to recover.
+- **Bucket order: Strength, the Run, HYROX, then the Easy runs.** *(Amended by [ADR-0013](0013-easy-runs-between-hard-sessions.md): an Easy run goes between each.)* On the athlete's days that is Strength on Monday, the Run on Wednesday two days clear of it, HYROX on Friday with the weekend to recover.
 - **One Key session a Week** as before: the test or the Race simulation where there is one, else HYROX and the Run in turn.
 
 ## Why these, where the athlete left the choice open

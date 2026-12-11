@@ -248,6 +248,8 @@ function log(week: number, sessionId: string, date: string, status: LoggedStatus
 
 const withLogs = (iso: string, logs: SessionLog[], picked: CoachInput['picked'] = null) =>
   coach({ program, today: localDate(iso), logs: [...caughtUpBefore(localDate(iso)), ...logs], picked })
+/** Week 3's Easy run already done, on its Monday: with none left for the day between, the spacing rules suggest a rest. */
+const EASY_DONE = log(3, 'easy', '2026-11-23')
 const states = (day: ReturnType<typeof coach>) => Object.fromEntries(day.bucket.map((e) => [e.session.id, e.state]))
 
 describe('the Bucket', () => {
@@ -381,7 +383,7 @@ describe('Up next with Session logs', () => {
   describe('no two Hard sessions on consecutive days when avoidable', () => {
     it('rests the day after a Hard session when the Week can still fit the rest', () => {
       // Thursday: Strength and the Run left, four days to fit them in.
-      const day = withLogs('2026-11-26', [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25')])
+      const day = withLogs('2026-11-26', [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), EASY_DONE])
       expect(day.upNext).toBeNull()
       expect(day.rest).toMatchObject({ kind: 'hard-yesterday', anyway: { week: 3, session: { id: 'strength' } } })
     })
@@ -408,7 +410,7 @@ describe('Up next with Session logs', () => {
       // Strength done Sunday of Week 2; Week 3's HYROX sessions Swapped on Monday,
       // so Strength and the Run are left with six days to fit them.
       const swapped = [log(3, 'hyrox-a', '2026-11-23', 'swapped'), log(3, 'hyrox-b', '2026-11-23', 'swapped')]
-      const day = withLogs('2026-11-23', [log(2, 'strength', '2026-11-22'), ...swapped])
+      const day = withLogs('2026-11-23', [log(2, 'strength', '2026-11-22'), ...swapped, log(3, 'easy', '2026-11-23', 'swapped')])
       expect(day.upNext).toBeNull()
       expect(day.rest).toMatchObject({ kind: 'hard-yesterday' })
       expect(withLogs('2026-11-23', swapped).upNext?.id).toBe('strength')
@@ -420,7 +422,7 @@ describe('Up next with Session logs', () => {
     })
 
     it('counts a Partial Session as a Hard day', () => {
-      const day = withLogs('2026-11-26', [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25', 'partial')])
+      const day = withLogs('2026-11-26', [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25', 'partial'), EASY_DONE])
       expect(day.rest).toMatchObject({ kind: 'hard-yesterday' })
     })
   })
@@ -454,7 +456,7 @@ describe('Up next with Session logs', () => {
     })
 
     it('rests rather than putting the Run after Strength, even when the Run is all that is left', () => {
-      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), log(3, 'strength', '2026-11-28')]
+      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), log(3, 'strength', '2026-11-28'), EASY_DONE]
       const day = withLogs('2026-11-29', logs)
       expect(day.upNext).toBeNull()
       expect(day.rest).toMatchObject({ kind: 'run-after-load', anyway: { week: 3, session: { id: 'run' } } })
@@ -489,9 +491,38 @@ describe('Up next with Session logs', () => {
   })
 
   describe('the Optional session', () => {
-    it('is never Up next on a rest day while other Sessions remain', () => {
+    it('is Up next the day after a Hard session, in place of a rest, while the Week has room', () => {
+      // Thursday: Strength and the Run left, four days to fit them in. The day between is the Easy run's.
       const day = withLogs('2026-11-26', [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25')])
-      expect(day.upNext).toBeNull()
+      expect(day.upNext?.id).toBe('easy')
+      expect(day.rest).toBeNull()
+    })
+
+    it('takes the day between Strength and the Run too', () => {
+      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), log(3, 'strength', '2026-11-28')]
+      expect(withLogs('2026-11-29', logs).upNext?.id).toBe('easy')
+    })
+
+    it('gives way to a Hard session when resting would leave too few days', () => {
+      expect(withLogs('2026-11-25', [log(3, 'hyrox-a', '2026-11-24')]).upNext?.id).toBe('strength')
+    })
+
+    it('is not offered on top of a Session already done today, nor two days after a Hard session', () => {
+      const today = withLogs('2026-11-23', [log(3, 'strength', '2026-11-23')])
+      expect(today.upNext).toBeNull()
+      expect(today.rest).toMatchObject({ kind: 'hard-today' })
+      expect(withLogs('2026-11-25', [log(3, 'strength', '2026-11-23')]).upNext?.id).toBe('hyrox-b')
+    })
+
+    it('lays a Week from Week 5 out as Strength, Easy run, Run, second Easy run, HYROX, a day each', () => {
+      const done: SessionLog[] = []
+      const order = ['strength', 'easy', 'run', 'easy-2', 'hyrox']
+      order.forEach((id, i) => {
+        const date = `2026-12-${21 + i}`
+        expect(withLogs(date, done).upNext?.id).toBe(id)
+        done.push(log(7, id, date))
+      })
+      expect(withLogs('2026-12-26', done).rest).toEqual({ kind: 'week-done' })
     })
 
     it('is Up next once every other Session is logged', () => {
@@ -515,20 +546,20 @@ describe('Up next with Session logs', () => {
     }
 
     it('names the Session that Do it anyway makes Up next, for today', () => {
-      const logs = [log(3, 'strength', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25')]
+      const logs = [log(3, 'strength', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), EASY_DONE]
       const anyway = doItAnyway(withLogs('2026-11-26', logs))
       expect(withLogs('2026-11-26', logs, anyway).upNext?.id).toBe('run')
       expect(withLogs('2026-11-26', logs, anyway).rest).toBeNull()
     })
 
     it('lets the Run go after Strength anyway', () => {
-      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), log(3, 'strength', '2026-11-28')]
+      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), log(3, 'strength', '2026-11-28'), EASY_DONE]
       const anyway = doItAnyway(withLogs('2026-11-29', logs))
       expect(withLogs('2026-11-29', logs, anyway).upNext?.id).toBe('run')
     })
 
     it('is a suggestion again the next day: tapping past counts only for today', () => {
-      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25')]
+      const logs = [log(3, 'hyrox-a', '2026-11-23'), log(3, 'hyrox-b', '2026-11-25'), EASY_DONE]
       const anyway = doItAnyway(withLogs('2026-11-26', logs))
       const friday = withLogs('2026-11-27', [...logs, log(3, 'strength', '2026-11-26')], anyway)
       expect(friday.upNext).toBeNull()
@@ -761,6 +792,7 @@ describe('Catch-up', () => {
       log(2, 'hyrox-a', '2026-11-16'),
       log(2, 'hyrox-b', '2026-11-17'),
       log(1, 'strength', '2026-11-18'),
+      log(2, 'easy', '2026-11-16'),
     ]
     const day = coach({ program, today: localDate('2026-11-19'), logs })
     expect(day.upNext).toBeNull()
@@ -856,8 +888,9 @@ describe('the second Optional Easy run', () => {
 
   it('is in every Week from Week 5, whatever the Week before held', () => {
     const day = after('2026-12-21')
-    expect(rows(day)).toEqual(['7/strength', '7/run', '7/hyrox', '7/easy', '7/easy-2'])
+    expect(rows(day)).toEqual(['7/strength', '7/easy', '7/run', '7/easy-2', '7/hyrox'])
     const second = easyRows(day)[1].session
+    expect(second.id).toBe('easy-2')
     expect(second).toMatchObject({ type: 'easy', optional: true, key: false })
     expect(second.minutes).toBeGreaterThanOrEqual(25)
     expect(second.minutes).toBeLessThanOrEqual(30)
@@ -994,13 +1027,13 @@ describe('the re-entry Suggestion', () => {
 
     const lighter = onDay('2026-12-30', logs, [decided('accepted', 're-entry-w7', '2026-12-30')])
     expect(lighter.upNext).toMatchObject({ id: 'hyrox', headline: '8 rounds', minutes: 34 })
-    expect(lighter.bucket.filter((e) => e.week === 8).map((e) => e.session.minutes)).toEqual([45, 45, 50, 40, 25])
+    expect(lighter.bucket.filter((e) => e.week === 8).map((e) => e.session.minutes)).toEqual([45, 40, 45, 25, 50])
     // What was done before the gap stays as it was.
     const week7 = prescribedWeek(program, 7, [...CLEARED, ...logs], [decided('accepted', 're-entry-w7', '2026-12-30')], DEFAULT_EQUIPMENT, {
       reports: [],
       today: localDate('2026-12-30'),
     })!
-    expect(week7.sessions.map((s) => s.minutes)).toEqual([45, 45, 34, 23, 17])
+    expect(week7.sessions.map((s) => s.minutes)).toEqual([45, 23, 45, 17, 34])
   })
 
   it('never lightens a Deload week, nor the Taper', () => {
@@ -1026,7 +1059,7 @@ describe('the re-entry Suggestion', () => {
     const day = back('2026-12-31', [], [decided('accepted')])
     expect(day.suggestions[0]).toMatchObject({ decision: 'accepted', decidedOn: '2026-12-31' })
     expect(day.upNext).toMatchObject({ id: 'strength', minutes: 30 })
-    expect(day.bucket.map((e) => e.session.minutes)).toEqual([30, 30, 34, 27, 17])
+    expect(day.bucket.map((e) => e.session.minutes)).toEqual([30, 27, 30, 17, 34])
     expect(firstStation(day.bucket.find((e) => e.session.id === 'hyrox')!.session)).toEqual([
       { kind: 'run', meters: 400, minutes: undefined, effort: { pace: 'race-run', rpe: [7, 8] } },
       { kind: 'station', station: 'skierg', meters: 335, reps: undefined },

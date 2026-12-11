@@ -30,7 +30,7 @@ A numbered Monday–Sunday period of the Program, counted back from Race day.
 _Avoid_: microcycle
 
 **Bucket**:
-The set of Sessions a Week prescribes, done on any day and in any order within that Week: three required Sessions and the Optional sessions. Its order (Strength, Run, HYROX, then the Optional sessions; ADR-0012. Weeks 1–4, which had two HYROX sessions: Strength, HYROX B, Run, HYROX A; ADR-0008) is how the Coach lists it and the tie-break for Up next when nothing else decides. A Session may also be done early or late, outside its Week; it still counts for its own Week. In Catch-up, the Late sessions come first in it.
+The set of Sessions a Week prescribes, done on any day and in any order within that Week: three required Sessions and the Optional sessions. Its order (Strength, Easy run, Run, second Easy run, HYROX; ADR-0013. Weeks 1–4, which had two HYROX sessions: Strength, HYROX B, Run, HYROX A, Easy run; ADR-0008) is how the Coach lists it and the tie-break for Up next when nothing else decides. A Session may also be done early or late, outside its Week; it still counts for its own Week. In Catch-up, the Late sessions come first in it.
 _Avoid_: schedule, calendar
 
 **Catch-up**:
@@ -77,7 +77,7 @@ Any Session type other than Easy run; two Hard sessions should not fall on conse
 The one Session in a Week the Coach marks as the Week's priority (a Compromised run test, a Race simulation, or the Week's designated HYROX or Run). It keeps its place in the Bucket. Not done by Sunday, it is a Late session like any other.
 
 **Optional session**:
-An Easy run in a Bucket; it is never a Late session and missing it is not a miss. A Week holds two from Week 5 to Week 21, the long one and a second of 25–30 minutes; one before that and in the Taper.
+An Easy run in a Bucket; it is never a Late session and missing it is not a miss. A Week holds two from Week 5 to Week 21, the long one and a second of 25–30 minutes; one before that and in the Taper. They sit between the Hard sessions: the day after a Hard session, where the Coach would otherwise suggest a rest, an open Easy run is Up next (ADR-0013).
 
 **Session status**:
 Planned, Done, Partial, Skipped or Swapped.

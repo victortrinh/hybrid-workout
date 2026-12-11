@@ -106,7 +106,7 @@ test('drops what is still Late as Race specific starts, and says so once', async
   await expect(page.locator('p', { hasText: /· Late/ })).toHaveCount(0)
   const bucket = page.getByRole('list').filter({ hasText: 'Strength' })
   await expect(bucket.getByRole('listitem').first()).toHaveText(/^Strength.*Next$/)
-  await expect(bucket.getByRole('listitem').nth(2)).toHaveText(/^Race simulation/)
+  await expect(bucket.getByRole('listitem').nth(4)).toHaveText(/^Race simulation/)
   await expectNoAxeViolations(page)
 
   await page.getByRole('button', { name: 'Got it' }).click()
